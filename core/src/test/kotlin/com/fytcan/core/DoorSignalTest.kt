@@ -34,6 +34,8 @@ class DoorSignalTest {
     @Test fun fiestaDefaultsCoverSixDoors() {
         val p = Defaults.fiestaRaise()
         assertEquals(6, p.doors.values.filterNotNull().size)
+        assertEquals(12.0, p.voltage!!.read(CanEvent(0, 114, intArrayOf(120), timeMs = 0))!!, 1e-9)
+        assertEquals(DoorSignal(0, 12), p.reverse)
         assertEquals(DoorSignal(7, 1), p.doors[Door.FRONT_LEFT])
     }
 

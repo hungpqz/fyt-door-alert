@@ -5,6 +5,7 @@ import com.fytcan.core.CanSource
 import com.fytcan.dooralert.bridge.FakeSyuSource
 import com.fytcan.dooralert.bridge.SyuBridge
 import com.fytcan.dooralert.debug.Labels
+import com.fytcan.dooralert.debug.LiveBoard
 import com.fytcan.dooralert.debug.LiveValues
 import com.fytcan.dooralert.profile.ProfileRepository
 import java.io.File
@@ -19,6 +20,7 @@ object Graph {
     @Volatile private var profileInst: ProfileRepository? = null
     @Volatile private var labelsInst: Labels? = null
     @Volatile private var liveInst: LiveValues? = null
+    @Volatile private var boardInst: LiveBoard? = null
 
     fun settings(ctx: Context): Settings = settingsInst ?: synchronized(this) {
         settingsInst ?: Settings(ctx.applicationContext).also { settingsInst = it }
@@ -44,13 +46,20 @@ object Graph {
         liveInst ?: LiveValues(source(ctx)).also { liveInst = it }
     }
 
+    /** Bảng tín hiệu (điện áp, số lùi, phím…) cho overlay và màn Ghi log. */
+    fun board(ctx: Context): LiveBoard = boardInst ?: synchronized(this) {
+        boardInst ?: LiveBoard(source(ctx), profiles(ctx).profile, labels(ctx)).also { boardInst = it }
+    }
+
     /** Đổi nguồn dữ liệu (thật/giả). Service tự khởi động lại để dùng nguồn mới. */
     fun switchSource(ctx: Context, fake: Boolean) = synchronized(this) {
         settings(ctx).useFake = fake
         src?.stop()
         liveInst?.close()
+        boardInst?.close()
         src = null
         liveInst = null
+        boardInst = null
     }
 
     fun replayFile(ctx: Context) = File(ctx.getExternalFilesDir(null), "replay.csv")

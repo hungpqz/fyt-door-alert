@@ -48,6 +48,15 @@
                 android:value="Car door-open alert overlay for head unit" />
         </service>
 
+        <service
+            android:name=".alert.MonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live car signal panel overlay and guided CAN logging for head unit" />
+        </service>
+
         <receiver
             android:name=".alert.BootReceiver"
             android:exported="true">

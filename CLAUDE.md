@@ -25,16 +25,18 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 
 ## Cấu trúc
 - core/        Kotlin thuần, test trên máy tính: CanEvent, CanSource, DoorProfile/DoorSignal/ValueSignal,
-               Defaults, DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
-               khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log)
+               Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
+               khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
+               RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder
 - app/ .../          Graph (DI thủ công), Settings
 - app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
                      SyuBridge (kiểm an toàn, bind, linkToDeath, bind lại, đếm tham chiếu mã), FakeSyuSource
 - app/ .../profile/  ProfileRepository + ProfileJson (door_profile.json, StateFlow)
-- app/ .../alert/    DoorAlertService, OverlayController, CarTopView, Beeper, BootReceiver
-- app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5), LiveValues, Labels (labels.json), Exporter (zip → Download)
+- app/ .../alert/    DoorAlertService, OverlayController, CarTopView, Beeper, BootReceiver,
+                     MonitorService + SignalPanel (bảng tín hiệu nổi, nút Tiếp/Dừng của phiên ghi)
+- app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5, note giải mã), LiveBoard, LogSession (ghi theo checklist), LiveValues, Labels (labels.json), Exporter (zip → Download)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
-- app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Diagnostics, DiagScreens
+- app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Log, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)
 

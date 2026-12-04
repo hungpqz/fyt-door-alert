@@ -14,6 +14,8 @@ import com.fytcan.dooralert.Graph
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i("DoorAlert", "boot: ${intent.action}")
-        if (Graph.settings(context).alertEnabled.value) DoorAlertService.start(context)
+        val s = Graph.settings(context)
+        if (s.alertEnabled.value) DoorAlertService.start(context)
+        if (s.panelEnabled.value) MonitorService.start(context)
     }
 }

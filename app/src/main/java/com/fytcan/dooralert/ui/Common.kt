@@ -16,16 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.fytcan.core.CanKey
 import com.fytcan.core.ConnectionState
 import com.fytcan.dooralert.alert.DoorAlertService
-
-/** Bộ mã dùng khi Học nhanh / Wizard: đủ rộng để bắt mã cửa mà đăng ký chỉ mất vài giây. */
-object ScanSets {
-    val learn: List<CanKey> =
-        (0..17).flatMap { m -> (0..255).map { CanKey(m, it) } } +
-            (256..1199).map { CanKey(7, it) }
-}
 
 @Composable
 fun SectionTitle(text: String) {

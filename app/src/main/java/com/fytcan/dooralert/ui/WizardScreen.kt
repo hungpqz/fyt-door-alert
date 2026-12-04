@@ -28,6 +28,7 @@ import com.fytcan.core.Door
 import com.fytcan.core.DoorDiscovery
 import com.fytcan.core.DoorSignal
 import com.fytcan.dooralert.Graph
+import com.fytcan.dooralert.bridge.ScanSets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

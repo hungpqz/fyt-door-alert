@@ -41,6 +41,20 @@ module 7, capo = 0, cửa lái = 1, phụ = 2, sau trái = 3, sau phải = 4, c�
 Ở màn **Cửa**, mục "Tín hiệu khác": tốc độ mặc định `7:113` (theo app gốc), điện áp và số lùi tự khai báo
 sau khi tìm bằng Debug. Hồ sơ lưu ở `Android/data/com.fytcan.dooralert/files/door_profile.json`.
 
+## Bảng tín hiệu nổi và ghi log theo checklist (0.3.0)
+
+- **Bảng tín hiệu nổi** (Trang chủ → bật "Bảng tín hiệu nổi"): hiện đè lên mọi app, kéo bằng thanh
+  tiêu đề. Có điện áp (0:114 × 0,1), số lùi (0:12), đèn, tốc độ (7:113), vòng tua (7:114), 6 cửa,
+  phím vô lăng vừa bấm, thân xe 0x24, cảm biến lùi, đồng hồ xe (giải mã khung Raise 7:1019) và các
+  mã khác vừa đổi. Dòng vừa đổi trong 2 giây tô vàng, có dấu ●. Dòng nào sai là thấy ngay.
+- **Ghi log theo checklist** (Trang chủ → "Ghi log theo checklist hành động"): bấm Bắt đầu, làm
+  đúng từng bước (19 bước: ngồi yên, từng cửa, phanh tay, dây an toàn, đèn, xi nhan, phím vô lăng,
+  phanh, nổ máy, tăng ga, xoay vô lăng, số lùi, chạy chậm, tắt máy), bấm Tiếp sau mỗi bước, cuối
+  cùng bấm Dừng. Nút Tiếp/Bỏ qua/Dừng có cả trên bảng nổi.
+- Kết quả trong `canlog/`: `can_*.csv` có mốc "BƯỚC n BẮT ĐẦU/KẾT THÚC" và cột note giải mã sẵn
+  (vd "Phím 84 nhấn", "Cửa lái MỞ", "Điện áp 12.0 V"), cùng `steps_*.json` và `steps_*.txt` tóm tắt
+  mã nào đổi trong bước nào (đã trừ mã tự nhảy lúc ngồi yên). "Xuất zip ra Download" để gửi đi.
+
 ## An toàn khi kết nối com.syu.ms
 
 App kết nối ngay lần cài đầu, nhưng trước khi đăng ký bất kỳ mã nào, nó kiểm:

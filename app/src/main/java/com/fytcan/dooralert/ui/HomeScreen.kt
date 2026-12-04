@@ -42,6 +42,7 @@ import com.fytcan.core.ConnectionState
 import com.fytcan.core.Door
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
+import com.fytcan.dooralert.alert.MonitorService
 import com.fytcan.dooralert.bridge.SyuBridge
 import kotlinx.coroutines.delay
 
@@ -110,6 +111,9 @@ fun HomeScreen(go: (Screen) -> Unit) {
                 }.onFailure { Toast.makeText(ctx, "Dùng: adb shell dumpsys deviceidle whitelist +${ctx.packageName}", Toast.LENGTH_LONG).show() }
             }) { Text("Không tối ưu pin cho app (để không bị tắt)") }
         }
+        if (!canOverlay && settings.panelEnabled.value) {
+            Text("Bảng tín hiệu nổi cần quyền hiện overlay (nút trên).")
+        }
         if (profile.isGuess) {
             InfoCard("Mã cửa đang dùng giá trị mặc định",
                 "Lấy từ app gốc FYT cho Raise Fiesta, chưa kiểm trên xe bạn. Vào \"Cửa & hiệu chỉnh\", mở từng cửa xem có đổi sang MỞ không.")
@@ -129,6 +133,18 @@ fun HomeScreen(go: (Screen) -> Unit) {
         Slider(value = vol, onValueChange = { vol = it }, valueRange = 0f..100f,
             onValueChangeFinished = { settings.beepVolume = vol.toInt() })
         Button(onClick = { DoorAlertService.test(ctx) }, Modifier.fillMaxWidth()) { Text("Thử cảnh báo (6 giây)") }
+
+        SectionTitle("Hiển thị thử & ghi log")
+        val panelOn by settings.panelEnabled.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = panelOn, onCheckedChange = {
+                settings.setPanelEnabled(it)
+                if (it) MonitorService.start(ctx)
+            })
+            Spacer(Modifier.width(8.dp))
+            Text("Bảng tín hiệu nổi: điện áp, số lùi, đèn, tốc độ, vòng tua, cửa, phím vô lăng")
+        }
+        Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
 
         SectionTitle("Công cụ")
         Button(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }

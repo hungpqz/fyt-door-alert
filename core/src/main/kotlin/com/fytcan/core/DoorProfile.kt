@@ -66,12 +66,15 @@ data class DoorProfile(
     val speed: ValueSignal? = null,
     val voltage: ValueSignal? = null,
     val reverse: DoorSignal? = null,
+    val rpm: ValueSignal? = null,
+    /** Đèn (pha/cốt). Log thật cho thấy hộp Raise này không báo đèn: mặc định null. */
+    val lights: DoorSignal? = null,
     /** true = giá trị mặc định chưa kiểm trên xe. Đổi thành false sau khi hiệu chỉnh. */
     val isGuess: Boolean = false,
 ) {
     val keys: Set<CanKey>
         get() = (doors.values.filterNotNull().map { it.key } +
-            listOfNotNull(speed?.key, voltage?.key, reverse?.key)).toSet()
+            listOfNotNull(speed?.key, voltage?.key, reverse?.key, rpm?.key, lights?.key)).toSet()
 
     fun withDoor(door: Door, signal: DoorSignal?) =
         copy(doors = doors + (door to signal))
@@ -79,15 +82,17 @@ data class DoorProfile(
 
 object Defaults {
     /**
-     * Mặc định cho Ford Fiesta + hộp Raise, lấy từ app gốc com.syu.canbus (dịch ngược, trong
-     * FYT-Launcher-Mod): loại CAN "RZC New Fiesta" (983374) và "RZC Old Fiesta" (330) cùng dùng
-     * Callback_0334_RZC_XP1_Focus2015, khai báo cửa ở module 7 (canbus):
-     *   capo 0, lái 1, phụ 2, sau trái 3, sau phải 4, cốp 5; mở khi ints[0] ≠ 0.
-     *   Tốc độ 7:113, vòng tua 7:114.
-     * Vẫn là PHỎNG ĐOÁN cho tới khi kiểm trên xe (màn Cửa → Thử từng cửa).
+     * Mặc định cho Ford Fiesta + hộp Raise (firmware FORD-RZ-10-0032-B1).
+     *
+     * Cửa: theo app gốc com.syu.canbus (Callback_0334_RZC, dịch ngược trong FYT-Launcher-Mod),
+     *   module 7: capo 0, lái 1, phụ 2, sau trái 3, sau phải 4, cốp 5; mở khi ints[0] ≠ 0.
+     *   ĐÃ XÁC NHẬN trên xe ngày 2026-12-04.
+     * Điện áp 0:114 × 0,1 (log thật: thô 118–121 khi tắt máy = 11,8–12,1 V).
+     * Số lùi 0:12 = 1 khi lùi (log thật).
+     * Tốc độ 7:113, vòng tua 7:114: theo app gốc, CHƯA thấy trong log (cần log khi chạy/nổ máy).
      */
     fun fiestaRaise() = DoorProfile(
-        car = "Ford Fiesta 2014 / Raise (mặc định theo com.syu.canbus, chưa kiểm)",
+        car = "Ford Fiesta 2014 / Raise",
         doors = mapOf(
             Door.HOOD to DoorSignal(7, 0),
             Door.FRONT_LEFT to DoorSignal(7, 1),
@@ -97,8 +102,38 @@ object Defaults {
             Door.TRUNK to DoorSignal(7, 5),
         ),
         speed = ValueSignal(7, 113),
-        voltage = null,
-        reverse = null,
-        isGuess = true,
+        voltage = ValueSignal(0, 114, scale = 0.1),
+        reverse = DoorSignal(0, 12),
+        rpm = ValueSignal(7, 114),
+        lights = null,
+        isGuess = false,
     )
+
+    /** Mã khung thô của hộp Raise (xem RaiseFrames). */
+    val RAISE_RAW = CanKey(7, 1019)
+
+    /** Phiên bản định dạng door_profile.json hiện tại. */
+    const val SCHEMA = 2
+
+    /**
+     * Nâng hồ sơ cũ (schema 1, bản 0.2.0) lên schema 2 theo log thật:
+     * - điện áp 0:114 lỡ lưu offset +4 (hộp thoại cũ) → ×0,1, offset 0
+     * - thiếu số lùi / vòng tua / điện áp → điền mặc định Fiesta/Raise
+     * Mã cửa người dùng đã chỉnh được giữ nguyên.
+     */
+    fun migrate(p: DoorProfile, fromSchema: Int): DoorProfile {
+        if (fromSchema >= SCHEMA) return p
+        val d = fiestaRaise()
+        val v = p.voltage
+        val voltage = when {
+            v == null -> d.voltage
+            v.module == 0 && v.code == 114 && v.offset == 4.0 -> d.voltage
+            else -> v
+        }
+        return p.copy(
+            voltage = voltage,
+            reverse = p.reverse ?: d.reverse,
+            rpm = p.rpm ?: d.rpm,
+        )
+    }
 }

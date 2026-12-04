@@ -62,7 +62,7 @@ fun DebugScreen() {
     val labels = remember { Graph.labels(ctx) }
     val repo = Graph.profiles(ctx)
     val conn by source.connection.collectAsState()
-    val logger = remember { CanLogger(ctx) }
+    val logger = remember { CanLogger(ctx) { ev -> Graph.board(ctx).noteFor(ev) } }
     var rows by remember { mutableStateOf(emptyList<DebugRow>()) }
     var paused by remember { mutableStateOf(false) }
     var recentOnly by remember { mutableStateOf(false) }

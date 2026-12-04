@@ -37,7 +37,12 @@ class ProfileRepository(context: Context) {
     }
 
     private fun load(): DoorProfile? = runCatching {
-        if (!file.exists()) null else ProfileJson.decode(JSONObject(file.readText()))
+        if (!file.exists()) return@runCatching null
+        val o = JSONObject(file.readText())
+        val p = ProfileJson.decode(o)
+        // Hồ sơ cũ: ghi lại ngay ở định dạng mới để lần sau không phải nâng nữa.
+        if (o.optInt("schema", 1) < Defaults.SCHEMA) file.writeText(ProfileJson.encode(p).toString(2))
+        p
     }.onFailure { Log.e("DoorAlert", "door_profile.json hỏng, dùng mặc định", it) }.getOrNull()
 }
 
@@ -47,24 +52,30 @@ object ProfileJson {
         val doors = JSONObject()
         for (d in Door.entries) doors.put(d.name.lowercase(), p.doors[d]?.let(::signal) ?: JSONObject.NULL)
         return JSONObject()
+            .put("schema", Defaults.SCHEMA)
             .put("car", p.car)
             .put("isGuess", p.isGuess)
             .put("doors", doors)
             .put("speed", p.speed?.let(::value) ?: JSONObject.NULL)
             .put("voltage", p.voltage?.let(::value) ?: JSONObject.NULL)
             .put("reverse", p.reverse?.let(::signal) ?: JSONObject.NULL)
+            .put("rpm", p.rpm?.let(::value) ?: JSONObject.NULL)
+            .put("lights", p.lights?.let(::signal) ?: JSONObject.NULL)
     }
 
     fun decode(o: JSONObject): DoorProfile {
         val doors = o.getJSONObject("doors")
-        return DoorProfile(
+        val p = DoorProfile(
             car = o.optString("car"),
             doors = Door.entries.associateWith { d -> doors.optJSONObject(d.name.lowercase())?.let(::signal) },
             speed = o.optJSONObject("speed")?.let(::value),
             voltage = o.optJSONObject("voltage")?.let(::value),
             reverse = o.optJSONObject("reverse")?.let(::signal),
+            rpm = o.optJSONObject("rpm")?.let(::value),
+            lights = o.optJSONObject("lights")?.let(::signal),
             isGuess = o.optBoolean("isGuess", false),
         )
+        return Defaults.migrate(p, o.optInt("schema", 1))
     }
 
     private fun signal(s: DoorSignal) = JSONObject()

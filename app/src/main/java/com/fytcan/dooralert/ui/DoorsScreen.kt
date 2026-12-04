@@ -35,6 +35,7 @@ import com.fytcan.core.DoorSignal
 import com.fytcan.core.QuickLearn
 import com.fytcan.core.ValueSignal
 import com.fytcan.dooralert.Graph
+import com.fytcan.dooralert.bridge.ScanSets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -138,7 +139,7 @@ fun DoorsScreen() {
     editValue?.let { which ->
         val cur = if (which == "speed") profile.speed else profile.voltage
         ValueSignalDialog(if (which == "speed") "Tốc độ (km/h)" else "Điện áp (V)",
-            cur ?: if (which == "speed") ValueSignal(7, 113) else ValueSignal(0, 114, scale = 0.1, offset = 4.0),
+            cur ?: if (which == "speed") ValueSignal(7, 113) else ValueSignal(0, 114, scale = 0.1),
             onDismiss = { editValue = null },
             onSave = { v -> repo.update { if (which == "speed") it.copy(speed = v) else it.copy(voltage = v) }; editValue = null },
             onClear = { repo.update { if (which == "speed") it.copy(speed = null) else it.copy(voltage = null) }; editValue = null })
