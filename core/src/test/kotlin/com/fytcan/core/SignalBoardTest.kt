@@ -23,7 +23,11 @@ class SignalBoardTest {
         assertTrue(lines["Số lùi"]!!.value.startsWith("không"))
         assertTrue(lines["Cửa"]!!.value.contains("Lái MỞ"))
         assertEquals(true, lines["Cửa"]!!.fresh)
-        assertTrue(lines["Đèn"]!!.value.startsWith("chưa có mã"))
+        assertEquals(null, lines["Đèn"])          // hộp không báo đèn: ẩn
+        assertEquals(null, lines["Vòng tua"])
+        assertEquals("tắt", lines["Máy"]!!.value)
+        b.onEvent(ev(0, 114, intArrayOf(140), 6_000))
+        assertTrue(b.lines(6_100).first { it.label == "Máy" }.value.startsWith("ĐANG NỔ"))
         assertEquals("Cửa lái MỞ", b.noteFor(ev(7, 1, intArrayOf(1), 0)))
     }
 
@@ -35,6 +39,8 @@ class SignalBoardTest {
         val lines = b.lines(1_500)
         val key = lines.first { it.label == "Phím xe" }
         assertTrue(key.value.startsWith("mã 84 nhấn"))
+        b.onEvent(ev(7, 1019, frame(0x20, 1, 1), 1_300))
+        assertTrue(b.lines(1_400).first { it.label == "Phím xe" }.value.startsWith("mã 1 (tăng âm) nhấn"))
         assertTrue(key.fresh)
         val ch = lines.first { it.label == "Mã đổi" }
         assertTrue(ch.value.startsWith("0:69 0 → 1 (lùi 2)"))

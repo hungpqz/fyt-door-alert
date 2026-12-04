@@ -11,6 +11,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import com.fytcan.dooralert.alert.BeepStream
+import com.fytcan.dooralert.alert.Beeper
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,6 +138,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
         Text("Âm lượng bíp: ${vol.toInt()}")
         Slider(value = vol, onValueChange = { vol = it }, valueRange = 0f..100f,
             onValueChangeFinished = { settings.beepVolume = vol.toInt() })
+        BeepSettings()
         Button(onClick = { DoorAlertService.test(ctx) }, Modifier.fillMaxWidth()) { Text("Thử cảnh báo (6 giây)") }
 
         SectionTitle("Hiển thị thử & ghi log")
@@ -165,5 +172,47 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Text("Phát lại log thay cho com.syu.ms (file replay.csv)")
         }
         if (fake) Text("Chép một log CSV từ Debug thành ${Graph.replayFile(ctx).path}")
+    }
+}
+
+/** Chọn luồng âm, xem âm lượng luồng, thử bíp ngay (không cần mở cửa). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BeepSettings() {
+    val ctx = LocalContext.current
+    val settings = Graph.settings(ctx)
+    var stream by remember { mutableStateOf(settings.beepStream) }
+    var duck by remember { mutableStateOf(settings.duckMusic) }
+    var vol by remember { mutableStateOf(Beeper.streamVolume(ctx, stream)) }
+    var result by remember { mutableStateOf("") }
+    val beeper = remember { Beeper(ctx, { settings.beepVolume }, { settings.beepStream }) }
+    DisposableEffect(Unit) { onDispose { beeper.release() } }
+    LaunchedEffect(stream) {
+        while (true) { vol = Beeper.streamVolume(ctx, stream); delay(1_000) }
+    }
+
+    Text("Luồng âm thanh của tiếng bíp (không nghe thấy thì đổi luồng rồi bấm Thử):")
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BeepStream.entries.forEach { s ->
+            FilterChip(selected = s == stream, onClick = {
+                stream = s; settings.beepStream = s; beeper.release()
+            }, label = { Text(s.labelVi) })
+        }
+    }
+    Text("Âm lượng luồng ${stream.labelVi} của máy: ${vol.first}/${vol.second}" +
+        if (vol.first == 0) "  ← đang TẮT, sẽ không kêu" else "")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { result = beeper.beep() ?: "Đã phát trên luồng ${stream.labelVi}. Có nghe thấy không?" }) {
+            Text("🔊 Thử âm báo")
+        }
+        OutlinedButton(onClick = {
+            Beeper.raiseStreamVolume(ctx, stream); vol = Beeper.streamVolume(ctx, stream)
+        }) { Text("Tăng âm lượng luồng này") }
+    }
+    if (result.isNotEmpty()) Text(result)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = duck, onCheckedChange = { duck = it; settings.duckMusic = it })
+        Spacer(Modifier.width(8.dp))
+        Text("Nhỏ nhạc Android khi đang bíp")
     }
 }

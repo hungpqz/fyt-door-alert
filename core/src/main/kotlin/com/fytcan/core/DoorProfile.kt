@@ -89,7 +89,8 @@ object Defaults {
      *   ĐÃ XÁC NHẬN trên xe ngày 2026-12-04.
      * Điện áp 0:114 × 0,1 (log thật: thô 118–121 khi tắt máy = 11,8–12,1 V).
      * Số lùi 0:12 = 1 khi lùi (log thật).
-     * Tốc độ 7:113, vòng tua 7:114: theo app gốc, CHƯA thấy trong log (cần log khi chạy/nổ máy).
+     * Tốc độ 7:113: theo app gốc, CHƯA thấy trong log. Vòng tua: hộp Raise này không gửi (log
+     * checklist có nổ máy, 7:114 luôn 0) → để null. Máy nổ suy ra từ điện áp ≥ 13,2 V.
      */
     fun fiestaRaise() = DoorProfile(
         car = "Ford Fiesta 2014 / Raise",
@@ -104,7 +105,7 @@ object Defaults {
         speed = ValueSignal(7, 113),
         voltage = ValueSignal(0, 114, scale = 0.1),
         reverse = DoorSignal(0, 12),
-        rpm = ValueSignal(7, 114),
+        rpm = null,
         lights = null,
         isGuess = false,
     )
@@ -113,12 +114,16 @@ object Defaults {
     val RAISE_RAW = CanKey(7, 1019)
 
     /** Phiên bản định dạng door_profile.json hiện tại. */
-    const val SCHEMA = 2
+    const val SCHEMA = 3
+
+    /** Điện áp từ ngưỡng này trở lên coi như máy đang nổ (log thật: 12,5 V tắt máy, 14,0 V nổ máy). */
+    const val ENGINE_ON_VOLTS = 13.2
 
     /**
      * Nâng hồ sơ cũ (schema 1, bản 0.2.0) lên schema 2 theo log thật:
      * - điện áp 0:114 lỡ lưu offset +4 (hộp thoại cũ) → ×0,1, offset 0
-     * - thiếu số lùi / vòng tua / điện áp → điền mặc định Fiesta/Raise
+     * - thiếu số lùi / điện áp → điền mặc định Fiesta/Raise
+     * Schema < 3: bỏ vòng tua 7:114 (hộp Raise này không gửi).
      * Mã cửa người dùng đã chỉnh được giữ nguyên.
      */
     fun migrate(p: DoorProfile, fromSchema: Int): DoorProfile {
@@ -130,10 +135,11 @@ object Defaults {
             v.module == 0 && v.code == 114 && v.offset == 4.0 -> d.voltage
             else -> v
         }
+        val rpm = p.rpm?.takeUnless { it.module == 7 && it.code == 114 }
         return p.copy(
             voltage = voltage,
             reverse = p.reverse ?: d.reverse,
-            rpm = p.rpm ?: d.rpm,
+            rpm = rpm,
         )
     }
 }

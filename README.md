@@ -55,6 +55,12 @@ sau khi tìm bằng Debug. Hồ sơ lưu ở `Android/data/com.fytcan.dooralert/
   (vd "Phím 84 nhấn", "Cửa lái MỞ", "Điện áp 12.0 V"), cùng `steps_*.json` và `steps_*.txt` tóm tắt
   mã nào đổi trong bước nào (đã trừ mã tự nhảy lúc ngồi yên). "Xuất zip ra Download" để gửi đi.
 
+## Âm báo không kêu?
+
+Từ 0.3.1 tiếng bíp phát bằng AudioTrack trên luồng chọn được (Trang chủ → Cảnh báo). Mặc định là
+luồng Nhạc, vì luồng Báo thức (bản 0.3.0) không kêu trên FYT. Nếu vẫn im: đổi luồng, xem dòng
+"Âm lượng luồng" (0 = tắt), bấm "Tăng âm lượng luồng này", rồi "Thử âm báo".
+
 ## An toàn khi kết nối com.syu.ms
 
 App kết nối ngay lần cài đầu, nhưng trước khi đăng ký bất kỳ mã nào, nó kiểm:

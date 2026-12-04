@@ -78,10 +78,12 @@ class SignalBoard(
         fun freshCmd(cmd: Int) = frameAt[cmd]?.let { nowMs - it < freshMs } ?: false
 
         out += value("Điện áp", p.voltage, "%.1f V", nowMs, ::fresh)
+        engineOn()?.let { out += Line("Máy", if (it) "ĐANG NỔ (≥ ${Defaults.ENGINE_ON_VOLTS} V)" else "tắt", fresh(p.voltage?.key)) }
         out += onOff("Số lùi", p.reverse, "ĐANG LÙI", "không", ::fresh)
-        out += onOff("Đèn", p.lights, "BẬT", "tắt", ::fresh, missing = "chưa có mã (hộp không báo)")
+        // Hộp Raise này không báo đèn / vòng tua: chỉ hiện khi người dùng tự gán mã.
+        if (p.lights != null) out += onOff("Đèn", p.lights, "BẬT", "tắt", ::fresh)
         out += value("Tốc độ", p.speed, "%.0f km/h", nowMs, ::fresh)
-        out += value("Vòng tua", p.rpm, "%.0f v/ph", nowMs, ::fresh)
+        if (p.rpm != null) out += value("Vòng tua", p.rpm, "%.0f v/ph", nowMs, ::fresh)
 
         val doorText = Door.entries.joinToString("  ") { d ->
             val sig = p.doors[d]
@@ -96,7 +98,8 @@ class SignalBoard(
         val k = lastKey
         out += Line(
             "Phím xe",
-            if (k == null) "chưa bấm" else "mã ${k.code} " + stateVi(k.state) + " · " + ago(nowMs - lastKeyAt),
+            if (k == null) "chưa bấm" else "mã ${k.code}" + (RaiseFrame.KEY_NAMES[k.code]?.let { " ($it)" } ?: "") +
+                " " + stateVi(k.state) + " · " + ago(nowMs - lastKeyAt),
             k != null && nowMs - lastKeyAt < freshMs,
         )
         frames[RaiseFrame.CMD_BODY]?.let { out += Line("Thân xe 0x24", it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
@@ -109,6 +112,13 @@ class SignalBoard(
             out += Line("Mã đổi", c.text(labelOf(c.key)) + " · " + ago(nowMs - c.timeMs), nowMs - c.timeMs < freshMs)
         }
         return out
+    }
+
+    /** null nếu không có mã điện áp hoặc chưa có dữ liệu. */
+    fun engineOn(): Boolean? {
+        val v = profile.voltage ?: return null
+        val ev = last[v.key] ?: return null
+        return (v.read(ev) ?: return null) >= Defaults.ENGINE_ON_VOLTS
     }
 
     private fun value(

@@ -12,7 +12,7 @@ class MigrateTest {
         val m = Defaults.migrate(old, 1)
         assertEquals(ValueSignal(0, 114, scale = 0.1), m.voltage)
         assertEquals(DoorSignal(0, 12), m.reverse)
-        assertEquals(ValueSignal(7, 114), m.rpm)
+        assertEquals(null, m.rpm)                 // Raise không gửi vòng tua
         assertEquals(null, m.doors[Door.HOOD])   // giữ chỉnh sửa của người dùng
     }
 

@@ -59,7 +59,7 @@ class DoorAlertService : Service() {
         startAsForeground("Đang theo dõi cửa")
         overlay = OverlayController(this) { render(sm.mute(System.currentTimeMillis())) }
         val settings = Graph.settings(this)
-        beeper = Beeper { settings.beepVolume }
+        beeper = Beeper(this, { settings.beepVolume }, { settings.beepStream }, { settings.duckMusic })
         registerReceiver(wakeReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -108,10 +108,13 @@ class DoorAlertService : Service() {
             val doors = if (test) setOf(Door.FRONT_LEFT, Door.TRUNK) else out.openDoors
             overlay.show(doors, muted = !test && !out.beep, moving = out.moving, test = test)
             val beepOn = test || out.beep
+            beeper.setAlerting(beepOn)
             if (beepOn && now - lastBeep >= out.beepIntervalMs) {
-                beeper.beep(); lastBeep = now
+                beeper.beep()?.let { Log.w(TAG, "Không bíp được: $it") }
+                lastBeep = now
             }
         } else {
+            beeper.setAlerting(false)
             overlay.hide()
         }
     }

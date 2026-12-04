@@ -14,7 +14,7 @@ data class RaiseFrame(val cmd: Int, val data: IntArray, val checksumOk: Boolean)
     val name: String get() = NAMES[cmd] ?: "0x%02X".format(cmd)
 
     fun describe(): String = when (cmd) {
-        CMD_KEY -> key()?.let { "Phím ${it.code} " + when (it.state) { 1 -> "nhấn"; 0 -> "nhả"; 2 -> "giữ"; else -> "trạng thái ${it.state}" } }
+        CMD_KEY -> key()?.let { "Phím ${it.code}" + (KEY_NAMES[it.code]?.let { n -> " ($n)" } ?: "") + " " + when (it.state) { 1 -> "nhấn"; 0 -> "nhả"; 2 -> "giữ"; else -> "trạng thái ${it.state}" } }
             ?: raw()
         CMD_CLOCK -> if (data.size >= 5) "Đồng hồ xe 20%02d-%02d-%02d %02d:%02d".format(data[0], data[1], data[2], data[3], data[4]) else raw()
         CMD_BODY -> "Thân xe " + data.joinToString(" ") { "%02X".format(it) } +
@@ -48,6 +48,9 @@ data class RaiseFrame(val cmd: Int, val data: IntArray, val checksumOk: Boolean)
             CMD_BODY to "Thân xe", CMD_CLOCK to "Đồng hồ xe", CMD_STEER to "Vô lăng?",
             CMD_CHANGE to "Báo đổi", 0x51 to "0x51",
         )
+
+        /** Phím vô lăng đã xác minh trên xe (log checklist 2026-12-04). 82/83/84 chưa rõ. */
+        val KEY_NAMES = mapOf(1 to "tăng âm", 2 to "giảm âm", 5 to "trợ lý giọng nói")
 
         /** Tách mọi khung có trong một mảng byte. Bỏ qua byte rác và gói rỗng 255;255. */
         fun parse(bytes: IntArray): List<RaiseFrame> {
