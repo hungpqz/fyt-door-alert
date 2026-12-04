@@ -10,11 +10,11 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 ## Luật bắt buộc
 - CHỈ ĐỌC. Không bao giờ gọi IRemoteModule.cmd, không ghi vào cổng serial.
   Mọi truy cập com.syu.ms đi qua ReadOnlySyuModule. Không thêm hàm gửi lệnh vào CanSource.
-- Không viết cứng mã cửa. Mã lấy từ door_profile.json do wizard tạo.
-- Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt. Giá trị đã điền sẵn theo
-  FYTCanbusMonitor; chỉ đổi VERIFIED_ON_DEVICE = true sau khi đối chiếu với jadx/dumpsys của
-  máy thật (docs/device/README.md). Không khai báo số của cmd. Nếu dùng AIDL thì không đổi thứ tự hàm.
-- FYTCanbusMonitor không có giấy phép: được dùng thông tin (số, tên mã), KHÔNG chép mã nguồn của nó.
+- Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
+  Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
+- Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
+  bước kiểm lúc chạy: service tồn tại, DESCRIPTOR toolkit và module đúng. Không khai báo số của cmd.
+- FYTCanbusMonitor (không giấy phép) và FYT-Launcher-Mod chỉ dùng làm nguồn thông tin, KHÔNG chép mã.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
@@ -24,16 +24,17 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - Bind: (điền action/package sau khi chạy dumpsys) — chi tiết ở docs/device/README.md
 
 ## Cấu trúc
-- core/        Kotlin thuần, test trên máy tính: CanEvent, CanSource, DoorProfile/DoorSignal,
-               DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s),
-               DoorDiscovery (dò 3/3), CanCsv (định dạng log)
-- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder, cờ VERIFIED_ON_DEVICE), ReadOnlySyuModule, ModuleCallbackBinder,
-                     SyuBridge (bind, linkToDeath, bind lại), FakeSyuSource (phát lại CSV)
-- app/ .../profile/  DoorProfileStore (door_profile.json)
-- app/ .../alert/    DoorAlertService, OverlayController, Beeper, BootReceiver
-- app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5), DebugTable, Labels (labels.json)
-- app/ .../diag/     DiagTest + DiagRegistry, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
-- app/ .../ui/       MainActivity (Compose), DebugScreen, WizardScreen, DiagnosticsScreen
+- core/        Kotlin thuần, test trên máy tính: CanEvent, CanSource, DoorProfile/DoorSignal/ValueSignal,
+               Defaults, DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
+               khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log)
+- app/ .../          Graph (DI thủ công), Settings
+- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
+                     SyuBridge (kiểm an toàn, bind, linkToDeath, bind lại, đếm tham chiếu mã), FakeSyuSource
+- app/ .../profile/  ProfileRepository + ProfileJson (door_profile.json, StateFlow)
+- app/ .../alert/    DoorAlertService, OverlayController, CarTopView, Beeper, BootReceiver
+- app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5), LiveValues, Labels (labels.json), Exporter (zip → Download)
+- app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
+- app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)
 
@@ -47,4 +48,5 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 ## Ghi chú
 - Mã từ xe khác (Focus/Hiworld, 308/Raise) chỉ để tham khảo, không dùng làm mặc định.
 - Ghi mọi mã đã xác minh trên xe vào docs/device/codes.md.
-- Các chỗ còn phải làm được đánh dấu TODO(GĐ1), TODO(GĐ2), TODO(GĐ3).
+- CI: .github/workflows/build.yml build APK mỗi lần push main và đăng ở release "latest".
+- Việc tiếp theo hợp lý: dashboard phụ (GĐ4) dùng mã trong labels.json.

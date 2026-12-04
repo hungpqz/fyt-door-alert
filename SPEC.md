@@ -35,6 +35,7 @@ Trạng thái cửa đi qua bốn chặng: mạng CAN của xe, hộp Raise, c�
 | App bên thứ ba bind được `com.syu.ms` không cần root, chỉ nghe | Đã xác minh | Một người dùng FYT UIS8581A (Android 10, không root) làm vậy qua `IRemoteToolkit.getRemoteModule(n)` rồi `IRemoteModule.register` ([Dashwheel #181](https://github.com/deviloufr-ai/Dashwheel/issues/181)) |
 | Dữ liệu đánh số `module:code`, module 0 = main, module 7 = canbus | Đã xác minh | Cùng nguồn trên; [lanceur-308](https://github.com/kylianprebost075-maker/lanceur-308) dùng module 0, 4, 7 |
 | Mã cửa giống nhau giữa các xe | Sai | Ford Focus/Hiworld có cửa ở `7:1`…`7:5` và `0:151`; Peugeot 308/Raise lại đánh số khác. Phải dò trên máy bạn |
+| Mã cửa cho Raise Fiesta | Lấy từ app gốc, cần kiểm 1 lần | `com.syu.canbus` (dịch ngược trong [FYT-Launcher-Mod](https://github.com/vasyl91/FYT-Launcher-Mod)): loại CAN `CAR_RZC_NewFiestar` (983374) và `CAR_RZC_XP1_OldFiestar` (330) dùng `Callback_0334_RZC_XP1_Focus2015`, khai báo cửa module 7: capo 0, lái 1, phụ 2, sau trái 3, sau phải 4, cốp 5; mở khi ≠ 0. Tốc độ `7:113`, vòng tua `7:114` |
 | Chữ ký AIDL chính xác (tên gói, thứ tự hàm) | Đã xác minh cho UIS7862 (firmware 2022), vẫn phải đối chiếu | [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor) dịch ngược `com.syu.ms`: DESCRIPTOR `com.syu.ipc.*`, toolkit `getRemoteModule = 1`; module `cmd = 1, get = 2, register = 3, unregister = 4`; callback `update = 1`; bind `com.syu.ms/app.ToolkitService`, action `com.syu.ms.toolkit` |
 | Giao thức serial Raise: header `0x2E`, 38400 8N1, cửa ở khung `0x41`/`0x01` dạng bitmask | Đã xác minh cho bản VW | [VwRaiseCanbox](https://github.com/icarome/VwRaiseCanbox). Bản Ford có thể khác: giả định |
 | Đường dẫn cổng serial (`/dev/ttyS*`) trên UIS7862 | Giả định | Chưa tìm được nguồn; chỉ cần cho phương án dự phòng có root |
@@ -354,6 +355,18 @@ adb logcat -s DoorAlert:* SyuBridge:*
   - Tắt khóa 10 phút, bật lại: service còn sống hoặc tự chạy lại
   - Chạy 1 tuần: không cảnh báo giả
 
+## Bản app đã làm (cập nhật 2026-12-04)
+
+Người dùng chọn làm luôn bản đầy đủ thay vì dò trên xe trước. Thay đổi so với kế hoạch ban đầu:
+
+- **Mã cửa:** không còn "không mặc định". App dùng mặc định từ app gốc FYT cho Raise Fiesta (bảng ở mục Bối cảnh),
+  đánh dấu "chưa kiểm", và màn **Cửa & hiệu chỉnh** cho kiểm/sửa/Học từng cửa ngay trên xe. Wizard 3/3 vẫn có.
+- **Kết nối:** không còn bước jadx bắt buộc. Thông số Binder khớp ba nguồn; app tự kiểm lúc chạy (service tồn
+  tại, DESCRIPTOR toolkit và module) và chỉ gọi `getRemoteModule`/`register`/`unregister`.
+- **Quét:** module 0–17 (danh sách module từ FYTCanbusMonitor). Học nhanh/Wizard nghe module 0–17 mã 0–255
+  cộng module 7 mã 256–1199; Debug nghe đủ 0–2047.
+- **Bản build:** GitHub Actions build APK và đăng ở release `latest`; khóa debug cố định trong repo.
+
 ## Lộ trình giao cho Claude Code và CLAUDE.md gợi ý
 
 Giao việc theo từng giai đoạn, mỗi giai đoạn kết thúc bằng một lần thử trên xe. Giai đoạn 1 và 2 phải xong trước vì mọi thứ sau đó dựa vào mã dò được.
@@ -418,6 +431,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 | [FYT-Launcher-Mod](https://github.com/vasyl91/FYT-Launcher-Mod) | Cách app FYT dùng `DataCanbus` và Android 10 trên UIS7862 |
 | [FET (Fyt Extra Tool), XDA](https://xdaforums.com/t/fet-fyt-extra-tool.4653315/) | Khởi động app sau khi FYT thức dậy (không tải được nội dung khi viết tài liệu; cần tự đọc) |
 | [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor) | Giao diện `com.syu.ipc` dịch ngược (DESCRIPTOR, số transaction, component bind), danh sách module 0–17, mã cấu hình canbus 1000–1036. Repo không có giấy phép: chỉ dùng thông tin, không chép mã |
+| [FYT-Launcher-Mod](https://github.com/vasyl91/FYT-Launcher-Mod) | `com.syu.canbus` dịch ngược: mã cửa/tốc độ theo từng loại CAN (Raise Fiesta dùng Callback_0334), xác nhận lần nữa số transaction `com.syu.ipc` |
 | [can2din](https://github.com/andysu/can2din) | Công cụ mở cho module CAN FYT UIS7862 (chưa đọc được, nên xem) |
 
 Các chủ đề XDA về `com.syu.ms` và cổng serial không tải được từ máy chủ của Claude; mọi điểm dựa trên chúng đều được ghi "Theo cộng đồng" hoặc "Giả định".

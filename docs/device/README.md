@@ -1,6 +1,6 @@
 # Thông tin máy (điền sau khi khảo sát, GĐ0)
 
-Claude Code đọc file này trước khi đụng vào `SyuIpcSpec.kt`. Điền bằng kết quả THẬT từ máy.
+Ghi lại thông tin máy thật ở đây. Không bắt buộc để chạy app (app tự kiểm DESCRIPTOR lúc chạy), nhưng nên làm một lần.
 
 ## Máy
 | Mục | Giá trị | Lệnh lấy |
@@ -11,8 +11,7 @@ Claude Code đọc file này trước khi đụng vào `SyuIpcSpec.kt`. Điền 
 | Loại CAN đang chọn | (điền) | Cài đặt → Thông tin xe / Canbus |
 
 ## Đối chiếu nhanh (đủ cho GĐ0)
-`SyuIpcSpec.kt` đã điền sẵn giá trị lấy từ [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor)
-(dịch ngược com.syu.ms trên FYT UIS7862), khớp với Dashwheel #181. Chỉ cần xác nhận trên máy bạn:
+`SyuIpcSpec.kt` đã điền sẵn giá trị khớp ba nguồn (FYTCanbusMonitor, FYT-Launcher-Mod, Dashwheel #181). Muốn xác nhận trên máy bạn:
 
 ```bash
 # 1) Service và action: phải thấy com.syu.ms/app.ToolkitService với action com.syu.ms.toolkit
@@ -30,8 +29,7 @@ Giá trị mong đợi:
 | IRemoteModule | `com.syu.ipc.IRemoteModule` | cmd = 1 (không bao giờ gọi), get = 2, register = 3, unregister = 4 |
 | IModuleCallback | `com.syu.ipc.IModuleCallback` | update = 1 |
 
-Khớp hết thì đổi `VERIFIED_ON_DEVICE = true` trong `SyuIpcSpec.kt`. Khác ở đâu thì sửa số đó trước.
-Lúc chạy, app còn tự kiểm DESCRIPTOR của từng binder và từ chối nếu không khớp.
+Khác ở đâu thì sửa số đó trong `SyuIpcSpec.kt` và build lại. Lúc chạy, app tự kiểm DESCRIPTOR của từng binder và từ chối nếu không khớp.
 
 ## Lấy giao diện com.syu.ms bằng jadx
 ```bash
@@ -57,4 +55,4 @@ Sau đó chép các file interface đã dịch ngược (thường trong `com/sy
 - TRANSACTION_cmd = (điền, để biết số nào TUYỆT ĐỐI không gọi)
 - IModuleCallback TRANSACTION_update = (điền)
 
-Khi đủ, điền các giá trị này vào `app/src/main/java/com/fytcan/dooralert/bridge/SyuIpcSpec.kt`.
+Nếu khác với `SyuIpcSpec.kt`, sửa ở đó.
