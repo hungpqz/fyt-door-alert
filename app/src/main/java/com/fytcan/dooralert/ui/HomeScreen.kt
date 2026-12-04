@@ -152,6 +152,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Text("Bảng tín hiệu nổi: điện áp, số lùi, đèn, tốc độ, vòng tua, cửa, phím vô lăng")
         }
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
+        Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }
 
         SectionTitle("Công cụ")
         Button(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }

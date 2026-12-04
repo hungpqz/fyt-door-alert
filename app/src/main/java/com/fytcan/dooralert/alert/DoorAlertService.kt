@@ -121,6 +121,7 @@ class DoorAlertService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_TEST) testUntil = System.currentTimeMillis() + 6_000
+        if (intent?.action == ACTION_MUTE) render(sm.mute(System.currentTimeMillis()))
         return START_STICKY
     }
 
@@ -170,6 +171,7 @@ class DoorAlertService : Service() {
         private const val CHANNEL = "door_alert"
         private const val NOTIF_ID = 1
         const val ACTION_TEST = "com.fytcan.dooralert.TEST_ALERT"
+        const val ACTION_MUTE = "com.fytcan.dooralert.MUTE_ALERT"
 
         private val _running = MutableStateFlow(false)
         val running: StateFlow<Boolean> = _running
@@ -186,6 +188,11 @@ class DoorAlertService : Service() {
 
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, DoorAlertService::class.java))
+        }
+
+        /** Tắt tiếng cảnh báo 60 giây (từ phím xe đã gán). Chỉ gửi khi service đang chạy. */
+        fun mute(ctx: Context) {
+            if (_running.value) ctx.startService(Intent(ctx, DoorAlertService::class.java).setAction(ACTION_MUTE))
         }
 
         fun test(ctx: Context) {

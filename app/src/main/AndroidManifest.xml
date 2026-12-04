@@ -20,6 +20,11 @@
     <queries>
         <package android:name="com.syu.ms" />
         <package android:name="com.syu.canbus" />
+        <!-- Danh sách app để gán phím "Mở app…" -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

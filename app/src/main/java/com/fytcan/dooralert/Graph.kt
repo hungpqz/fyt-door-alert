@@ -21,6 +21,7 @@ object Graph {
     @Volatile private var labelsInst: Labels? = null
     @Volatile private var liveInst: LiveValues? = null
     @Volatile private var boardInst: LiveBoard? = null
+    @Volatile private var keysInst: com.fytcan.dooralert.keys.KeyMapRepository? = null
 
     fun settings(ctx: Context): Settings = settingsInst ?: synchronized(this) {
         settingsInst ?: Settings(ctx.applicationContext).also { settingsInst = it }
@@ -49,6 +50,11 @@ object Graph {
     /** Bảng tín hiệu (điện áp, số lùi, phím…) cho overlay và màn Ghi log. */
     fun board(ctx: Context): LiveBoard = boardInst ?: synchronized(this) {
         boardInst ?: LiveBoard(source(ctx), profiles(ctx).profile, labels(ctx)).also { boardInst = it }
+    }
+
+    /** Phím xe đã gán chức năng (keymap.json). */
+    fun keys(ctx: Context): com.fytcan.dooralert.keys.KeyMapRepository = keysInst ?: synchronized(this) {
+        keysInst ?: com.fytcan.dooralert.keys.KeyMapRepository(ctx.applicationContext).also { keysInst = it }
     }
 
     /** Đổi nguồn dữ liệu (thật/giả). Service tự khởi động lại để dùng nguồn mới. */

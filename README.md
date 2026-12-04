@@ -55,6 +55,14 @@ sau khi tìm bằng Debug. Hồ sơ lưu ở `Android/data/com.fytcan.dooralert/
   (vd "Phím 84 nhấn", "Cửa lái MỞ", "Điện áp 12.0 V"), cùng `steps_*.json` và `steps_*.txt` tóm tắt
   mã nào đổi trong bước nào (đã trừ mã tự nhảy lúc ngồi yên). "Xuất zip ra Download" để gửi đi.
 
+## Gán phím xe (0.4.0)
+
+Trang chủ → "Gán phím xe". Bấm một phím trên xe (vô lăng, bàn phím số, nút táp lô); app bắt mã
+từ khung 0x20 của hộp Raise rồi cho chọn chức năng: phát/dừng, bài tiếp/trước, âm lượng, về màn
+chính, mở app bất kỳ, trợ lý giọng nói, tắt tiếng cảnh báo cửa, bật/tắt bảng tín hiệu. Lưu ở
+`keymap.json`. Phím đã gán chạy nền (MonitorService), kể cả khi đóng app. Chỉ đọc mã phím, không
+gửi gì xuống CAN. Phím 1/2/5 máy đã tự xử lý, không nên gán trùng.
+
 ## Âm báo không kêu?
 
 Từ 0.3.1 tiếng bíp phát bằng AudioTrack trên luồng chọn được (Trang chủ → Cảnh báo). Mặc định là

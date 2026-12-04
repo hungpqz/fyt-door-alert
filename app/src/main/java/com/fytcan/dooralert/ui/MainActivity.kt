@@ -28,6 +28,7 @@ enum class Screen(val title: String) {
     Wizard("Wizard dò cửa 3/3"),
     Debug("Debug CAN"),
     Log("Ghi log theo checklist"),
+    KeyMap("Gán phím xe"),
     Diagnostics("Chẩn đoán phần cứng"),
     Touch("Kiểm cảm ứng"),
     Display("Kiểm màn hình"),
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Mở app cũng là một cơ hội để (khởi động lại) service.
         if (Graph.settings(this).alertEnabled.value) DoorAlertService.start(this)
-        if (Graph.settings(this).panelEnabled.value) MonitorService.start(this)
+        if (Graph.settings(this).panelEnabled.value || Graph.keys(this).map.value.isNotEmpty()) MonitorService.start(this)
         setContent {
             MaterialTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Wizard -> WizardScreen(onDone = { screen = Screen.Doors })
                             Screen.Debug -> DebugScreen()
                             Screen.Log -> LogScreen()
+                            Screen.KeyMap -> KeyMapScreen()
                             Screen.Diagnostics -> DiagnosticsScreen { screen = it }
                             Screen.Touch -> TouchTestScreen(onDone = back)
                             Screen.Display -> DisplayTestScreen(onDone = back)

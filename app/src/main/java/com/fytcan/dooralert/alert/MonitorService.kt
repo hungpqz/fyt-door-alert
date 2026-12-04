@@ -12,6 +12,9 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.fytcan.core.CanKey
+import com.fytcan.core.Defaults
+import com.fytcan.core.KeyMapper
+import com.fytcan.dooralert.keys.KeyActionRunner
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.debug.LiveBoard
 import com.fytcan.dooralert.debug.LogSession
@@ -25,8 +28,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Service cho bảng tín hiệu nổi và phiên ghi log theo checklist. Tách khỏi DoorAlertService
- * để tắt cảnh báo cửa không làm mất bảng/phiên ghi. Tự dừng khi bảng tắt và không còn ghi log.
+ * Service nền phụ: bảng tín hiệu nổi, phiên ghi log theo checklist và phím xe đã gán.
+ * Tách khỏi DoorAlertService để tắt cảnh báo cửa không làm mất các phần này.
+ * Tự dừng khi bảng tắt, không ghi log và không có phím nào được gán.
  */
 class MonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -56,14 +60,25 @@ class MonitorService : Service() {
                 listening = keys
             }
         }
+        val keyRepo = Graph.keys(this)
+        val mapper = KeyMapper(keyRepo.map.value)
+        scope.launch { keyRepo.map.collect { mapper.bindings = it } }
+        scope.launch {
+            // Phím xe: khung 0x20 trong 7:1019. Luồng Main nhẹ: chỉ tách vài byte.
+            source.events.collect { ev ->
+                if (ev.key != Defaults.RAISE_RAW) return@collect
+                val fire = mapper.onRaw(ev)
+                if (!keyRepo.learning.value) fire.forEach { KeyActionRunner.run(this@MonitorService, it) }
+            }
+        }
         scope.launch {
             while (isActive) {
                 val session = LogSession.state.value
-                val wanted = settings.panelEnabled.value || session.active
-                if (!wanted) {
+                val showPanel = settings.panelEnabled.value || session.active
+                if (!showPanel && keyRepo.map.value.isEmpty()) {
                     panel.hide(); stopSelf(); break
                 }
-                panel.update(board.lines(), session)
+                if (showPanel) panel.update(board.lines(), session) else panel.hide()
                 delay(250)
             }
         }
@@ -87,7 +102,7 @@ class MonitorService : Service() {
         )
         val n: Notification = Notification.Builder(this, CHANNEL)
             .setContentTitle("DoorAlert: bảng tín hiệu")
-            .setContentText("Đang hiện bảng tín hiệu / ghi log")
+            .setContentText("Bảng tín hiệu / ghi log / phím xe đã gán")
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentIntent(pi)
             .setOngoing(true)

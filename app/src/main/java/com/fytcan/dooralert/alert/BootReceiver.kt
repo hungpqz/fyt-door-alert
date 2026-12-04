@@ -16,6 +16,6 @@ class BootReceiver : BroadcastReceiver() {
         Log.i("DoorAlert", "boot: ${intent.action}")
         val s = Graph.settings(context)
         if (s.alertEnabled.value) DoorAlertService.start(context)
-        if (s.panelEnabled.value) MonitorService.start(context)
+        if (s.panelEnabled.value || Graph.keys(context).map.value.isNotEmpty()) MonitorService.start(context)
     }
 }
