@@ -11,9 +11,10 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - CHỈ ĐỌC. Không bao giờ gọi IRemoteModule.cmd, không ghi vào cổng serial.
   Mọi truy cập com.syu.ms đi qua ReadOnlySyuModule. Không thêm hàm gửi lệnh vào CanSource.
 - Không viết cứng mã cửa. Mã lấy từ door_profile.json do wizard tạo.
-- Số transaction/DESCRIPTOR/action lấy nguyên văn từ docs/device/ (jadx của com.syu.ms.apk
-  trên máy thật) và chỉ điền vào SyuIpcSpec.kt. Không đoán, không dùng bản cộng đồng khi
-  chưa đối chiếu. Nếu dùng AIDL thì không đổi thứ tự hàm.
+- Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt. Giá trị đã điền sẵn theo
+  FYTCanbusMonitor; chỉ đổi VERIFIED_ON_DEVICE = true sau khi đối chiếu với jadx/dumpsys của
+  máy thật (docs/device/README.md). Không khai báo số của cmd. Nếu dùng AIDL thì không đổi thứ tự hàm.
+- FYTCanbusMonitor không có giấy phép: được dùng thông tin (số, tên mã), KHÔNG chép mã nguồn của nó.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
@@ -26,7 +27,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - core/        Kotlin thuần, test trên máy tính: CanEvent, CanSource, DoorProfile/DoorSignal,
                DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s),
                DoorDiscovery (dò 3/3), CanCsv (định dạng log)
-- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
+- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder, cờ VERIFIED_ON_DEVICE), ReadOnlySyuModule, ModuleCallbackBinder,
                      SyuBridge (bind, linkToDeath, bind lại), FakeSyuSource (phát lại CSV)
 - app/ .../profile/  DoorProfileStore (door_profile.json)
 - app/ .../alert/    DoorAlertService, OverlayController, Beeper, BootReceiver

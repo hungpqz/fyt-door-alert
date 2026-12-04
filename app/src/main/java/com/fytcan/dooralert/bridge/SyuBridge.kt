@@ -102,15 +102,14 @@ class SyuBridge(private val context: Context) : CanSource {
     }
 
     private fun bind() {
-        val missing = SyuIpcSpec.missingFields()
-        if (missing.isNotEmpty()) {
-            _connection.value = ConnectionState.Unavailable(
-                "Chưa điền SyuIpcSpec: ${missing.joinToString()}. Xem docs/device/README.md",
-            )
+        val problems = SyuIpcSpec.problems()
+        if (problems.isNotEmpty()) {
+            _connection.value = ConnectionState.Unavailable(problems.joinToString("; "))
             return
         }
         _connection.value = ConnectionState.Connecting
-        val intent = Intent(SyuIpcSpec.BIND_ACTION).setPackage(SyuIpcSpec.SERVICE_PACKAGE)
+        val intent = Intent(SyuIpcSpec.BIND_ACTION)
+            .setComponent(ComponentName(SyuIpcSpec.SERVICE_PACKAGE, SyuIpcSpec.SERVICE_CLASS))
         val ok = runCatching { context.bindService(intent, conn, Context.BIND_AUTO_CREATE) }
             .getOrDefault(false)
         if (!ok) {
@@ -158,7 +157,9 @@ class SyuBridge(private val context: Context) : CanSource {
     private fun module(id: Int): ReadOnlySyuModule? = synchronized(modules) {
         if (id in modules) return modules[id]
         val tk = toolkit ?: return null
-        val m = runCatching { ReadOnlySyuModule.fromToolkit(tk, id) }.getOrNull()
+        val m = runCatching { ReadOnlySyuModule.fromToolkit(tk, id) }
+            .onFailure { Log.e(TAG, "getRemoteModule($id) failed", it) }
+            .getOrNull()
         modules[id] = m
         m
     }

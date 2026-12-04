@@ -35,7 +35,7 @@ Trạng thái cửa đi qua bốn chặng: mạng CAN của xe, hộp Raise, c�
 | App bên thứ ba bind được `com.syu.ms` không cần root, chỉ nghe | Đã xác minh | Một người dùng FYT UIS8581A (Android 10, không root) làm vậy qua `IRemoteToolkit.getRemoteModule(n)` rồi `IRemoteModule.register` ([Dashwheel #181](https://github.com/deviloufr-ai/Dashwheel/issues/181)) |
 | Dữ liệu đánh số `module:code`, module 0 = main, module 7 = canbus | Đã xác minh | Cùng nguồn trên; [lanceur-308](https://github.com/kylianprebost075-maker/lanceur-308) dùng module 0, 4, 7 |
 | Mã cửa giống nhau giữa các xe | Sai | Ford Focus/Hiworld có cửa ở `7:1`…`7:5` và `0:151`; Peugeot 308/Raise lại đánh số khác. Phải dò trên máy bạn |
-| Chữ ký AIDL chính xác (tên gói, thứ tự hàm) | Theo cộng đồng | Phải lấy từ chính `com.syu.ms.apk` trên máy bằng jadx (mục kết nối bên dưới) |
+| Chữ ký AIDL chính xác (tên gói, thứ tự hàm) | Đã xác minh cho UIS7862 (firmware 2022), vẫn phải đối chiếu | [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor) dịch ngược `com.syu.ms`: DESCRIPTOR `com.syu.ipc.*`, toolkit `getRemoteModule = 1`; module `cmd = 1, get = 2, register = 3, unregister = 4`; callback `update = 1`; bind `com.syu.ms/app.ToolkitService`, action `com.syu.ms.toolkit` |
 | Giao thức serial Raise: header `0x2E`, 38400 8N1, cửa ở khung `0x41`/`0x01` dạng bitmask | Đã xác minh cho bản VW | [VwRaiseCanbox](https://github.com/icarome/VwRaiseCanbox). Bản Ford có thể khác: giả định |
 | Đường dẫn cổng serial (`/dev/ttyS*`) trên UIS7862 | Giả định | Chưa tìm được nguồn; chỉ cần cho phương án dự phòng có root |
 | Capo (nắp máy) có được Raise Ford gửi lên không | Giả định | Không nguồn nào nhắc tới capo. Nhiều hộp CAN chỉ gửi 4 cửa và cốp |
@@ -115,7 +115,8 @@ package com.syu.ipc;
 parcelable ModuleObject;   // chứa int[] ints, float[] flts, String[] strs
 ```
 
-- **Bind:** `Intent("com.syu.ms.toolkit").setPackage("com.syu.ms")` (Theo cộng đồng, kiểm bằng `dumpsys` ở trên).
+- **Bind:** `Intent("com.syu.ms.toolkit")` với component `com.syu.ms/app.ToolkitService` (Đã xác minh qua FYTCanbusMonitor; kiểm lại bằng `dumpsys` ở trên).
+- **Kiểu gọi:** app gốc gọi `register`/`unregister`/`cmd` dạng oneway; `get` trả về `int` cờ (0 = null) rồi `int[]`, `float[]`, `String[]`.
 - **Tham số ****`update = 1`** trong `register` được cho là yêu cầu gửi ngay giá trị hiện tại (Giả định). App vẫn phải chịu được việc không có giá trị ban đầu.
 - **An toàn:** app không bao giờ gọi `cmd`. Bọc module trong một lớp `ReadOnlySyuModule` chỉ có `register`, `unregister`, `get`.
 - **Android 11+:** khai báo `<queries><package android:name="com.syu.ms"/></queries>` trong manifest, nếu không `bindService` sẽ thất bại âm thầm.
@@ -130,7 +131,22 @@ parcelable ModuleObject;   // chứa int[] ints, float[] flts, String[] strs
 | 4 | Âm thanh: âm lượng `4:2` (tối đa 36) | lanceur-308 |
 | 7 | Canbus: cửa `7:1`…`7:5` (Focus), mã hộp CAN `7:1005` (308) | Dashwheel #181, lanceur-308 |
 
-Các module 1, 2, 3, 5, 6 có tồn tại (radio, Bluetooth…) nhưng chưa có nguồn xác minh; màn hình Debug sẽ quét hết.
+Danh sách đầy đủ mã module của `com.syu.ms` (theo [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor), `ModuleCodes`): 0 main, 1 radio, 2 BT, 3 DVD, 4 sound, 5 iPod, 6 TV, 7 canbus, 8 TPMS, 9 DVR, 10 steer (phím vô lăng), 11 customer, 12 OBD, 13 test, 14 can_up, 15 amp, 16 emitter, 17 gsensor. Màn Debug quét cả 0–17.
+
+Module 7 (canbus) còn có nhóm mã cấu hình chung từ 1000 (theo `CanbusIdCodes` của FYTCanbusMonitor), đáng xem đầu tiên ở GĐ1:
+
+| Mã | Tên trong FYT | Ghi chú |
+|---|---|---|
+| `7:1000` | U_CANBUS_ID | loại CAN đang chọn |
+| `7:1002` | U_DOOR_WINDOW_ENABLE | bật popup cửa gốc |
+| `7:1004` | U_EXIST_DOOR | hộp CAN có báo cửa hay không |
+| `7:1005` | U_CANBUS_VER | phiên bản hộp CAN |
+| `7:1011` | U_SHOW_DOOR_WINDOW | đang hiện popup cửa gốc (có thể dùng để dò mã cửa) |
+| `7:1012` | U_EXIST_TEMP_OUT | có nhiệt độ ngoài trời |
+| `7:1031` | U_CUR_SPEED | tốc độ xe (cho bíp dồn khi xe chạy) |
+| `7:1032` | U_ENGINE_SPEED | vòng tua |
+
+Ví dụ của FYTCanbusMonitor nghe module 0 mã 0–119, module 7 mã 0–50 và 1000–1036, module 4 mã 0–49, module 14 mã 100. Mã cửa riêng của từng xe vẫn phải dò.
 
 ## Dò mã cửa trên máy thực tế
 
@@ -401,6 +417,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 | [VwRaiseCanbox](https://github.com/icarome/VwRaiseCanbox) | Giao thức serial Raise bản VW: khung, checksum, bit cửa, 38400 baud |
 | [FYT-Launcher-Mod](https://github.com/vasyl91/FYT-Launcher-Mod) | Cách app FYT dùng `DataCanbus` và Android 10 trên UIS7862 |
 | [FET (Fyt Extra Tool), XDA](https://xdaforums.com/t/fet-fyt-extra-tool.4653315/) | Khởi động app sau khi FYT thức dậy (không tải được nội dung khi viết tài liệu; cần tự đọc) |
+| [FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor) | Giao diện `com.syu.ipc` dịch ngược (DESCRIPTOR, số transaction, component bind), danh sách module 0–17, mã cấu hình canbus 1000–1036. Repo không có giấy phép: chỉ dùng thông tin, không chép mã |
 | [can2din](https://github.com/andysu/can2din) | Công cụ mở cho module CAN FYT UIS7862 (chưa đọc được, nên xem) |
 
 Các chủ đề XDA về `com.syu.ms` và cổng serial không tải được từ máy chủ của Claude; mọi điểm dựa trên chúng đều được ghi "Theo cộng đồng" hoặc "Giả định".

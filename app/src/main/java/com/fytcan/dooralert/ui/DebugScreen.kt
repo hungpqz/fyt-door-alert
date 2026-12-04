@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * GĐ1: xem mọi thứ com.syu.ms gửi ra, để dò mã cửa.
- * Quét module 0–9 × mã 0–2047 chỉ khi màn này mở. Không có nút gửi lệnh nào.
+ * Quét module 0–17 × mã 0–2047 chỉ khi màn này mở. Không có nút gửi lệnh nào.
  * TODO(GĐ1): lọc theo module, "chỉ mã đổi trong 10 s", đặt tên (labels.json), nút Xuất.
  */
 @Composable

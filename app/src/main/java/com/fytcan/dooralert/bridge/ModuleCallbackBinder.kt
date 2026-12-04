@@ -13,12 +13,12 @@ class ModuleCallbackBinder(
 ) : Binder() {
 
     init {
-        attachInterface(null, requireNotNull(SyuIpcSpec.DESCRIPTOR_CALLBACK))
+        attachInterface(null, SyuIpcSpec.DESCRIPTOR_CALLBACK)
     }
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         if (code == SyuIpcSpec.TX_CALLBACK_UPDATE) {
-            data.enforceInterface(requireNotNull(SyuIpcSpec.DESCRIPTOR_CALLBACK))
+            data.enforceInterface(SyuIpcSpec.DESCRIPTOR_CALLBACK)
             val updateCode = data.readInt()
             val ints = data.createIntArray() ?: IntArray(0)
             val flts = data.createFloatArray() ?: FloatArray(0)

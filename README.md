@@ -46,20 +46,22 @@ adb logcat -s DoorAlert:* SyuBridge:*
 ## Lộ trình
 
 ### GĐ0 · Khảo sát máy (bắt buộc trước mọi thứ)
-Làm theo [docs/device/README.md](docs/device/README.md): kéo `com.syu.ms.apk`, chạy jadx, lấy
-DESCRIPTOR, số TRANSACTION và action bind. Điền vào
-`app/src/main/java/com/fytcan/dooralert/bridge/SyuIpcSpec.kt`. Khi còn trống, app hiện
-"Chưa điền SyuIpcSpec" và không kết nối, để không gọi nhầm hàm ghi lệnh.
+`SyuIpcSpec.kt` đã điền sẵn thông số lấy từ
+[FYTCanbusMonitor](https://github.com/AxesOfEvil/FYTCanbusMonitor) (dịch ngược `com.syu.ms` trên UIS7862).
+Việc còn lại là xác nhận trên máy bạn theo [docs/device/README.md](docs/device/README.md)
+(`dumpsys` + grep kết quả jadx, khoảng 5 phút), rồi đổi `VERIFIED_ON_DEVICE = true`.
+Trước đó app hiện "chưa đối chiếu với máy" và không kết nối, để không gọi nhầm hàm ghi lệnh.
 
-Câu giao cho Claude Code: *"Đọc CLAUDE.md và docs/device/. Đối chiếu kết quả jadx với
-SyuIpcSpec.kt và điền các giá trị. Không đoán."*
+Câu giao cho Claude Code: *"Đọc CLAUDE.md và docs/device/. Đối chiếu kết quả jadx/dumpsys
+với SyuIpcSpec.kt; nếu khớp thì bật VERIFIED_ON_DEVICE, nếu khác thì sửa số."*
 
 ### GĐ1 · Debug CAN để dò mã cửa
-Mở app → **GĐ1 · Debug CAN**. App nghe module 0–9 × mã 0–2047, hiện giá trị dạng
+Mở app → **GĐ1 · Debug CAN**. App nghe module 0–17 × mã 0–2047, hiện giá trị dạng
 thập phân/hex/nhị phân, tô đỏ mã vừa đổi, ghi log CSV vào
 `Android/data/com.fytcan.dooralert/files/canlog/`. Mở/đóng từng cửa và xem mã nào đổi.
 Kéo log về: `adb pull /sdcard/Android/data/com.fytcan.dooralert/files/canlog/`.
-Ghi mã tìm được vào [docs/device/codes.md](docs/device/codes.md).
+Ghi mã tìm được vào [docs/device/codes.md](docs/device/codes.md). Nên xem trước `7:1004`
+(hộp CAN có báo cửa không), `7:1011` (popup cửa gốc đang hiện) và `7:1031` (tốc độ), xem SPEC.md.
 
 Còn làm: lọc theo module, đặt tên mã (labels.json), nút Xuất.
 Thử trên xe: bind được `com.syu.ms`, thấy dữ liệu chạy khi mở cửa.

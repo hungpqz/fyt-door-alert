@@ -5,60 +5,55 @@ import android.os.IBinder
 /**
  * Mọi thông số giao tiếp Binder với com.syu.ms nằm ở ĐÂY và CHỈ ở đây.
  *
- * BẮT BUỘC điền từ chính máy của bạn (SPEC.md, "Bước 0"):
- *   adb shell pm path com.syu.ms
- *   adb pull <đường-dẫn>/base.apk docs/device/com.syu.ms.apk
- *   jadx -d docs/device/syu_ms_src docs/device/com.syu.ms.apk
- *   grep -rn "DESCRIPTOR\|TRANSACTION_" docs/device/syu_ms_src | grep -i ipc
- *   adb shell dumpsys package com.syu.ms | grep -A3 -i "service\|Action"
- * rồi chép kết quả vào docs/device/README.md và điền các hằng số dưới đây.
+ * Giá trị dưới đây là bản ĐÃ CÓ NGUỒN: trùng khớp giữa hai nguồn độc lập
+ *   - FYTCanbusMonitor (AxesOfEvil, 2022): giao diện dịch ngược từ com.syu.ms trên FYT UIS7862/SC9853i
+ *     https://github.com/AxesOfEvil/FYTCanbusMonitor
+ *   - Dashwheel issue #181: getRemoteModule / register trên FYT UIS8581A
+ * nhưng CHƯA kiểm trên firmware của máy bạn. Vì vậy SyuBridge chỉ kết nối khi
+ * VERIFIED_ON_DEVICE = true. Cách kiểm (5 phút, xem docs/device/README.md):
+ *   adb shell dumpsys package com.syu.ms | grep -B2 -A6 ToolkitService
+ *   jadx com.syu.ms.apk rồi grep "TRANSACTION_\|DESCRIPTOR" trong com/syu/ipc
+ * Nếu khớp hết, đổi VERIFIED_ON_DEVICE thành true. Nếu khác, sửa số rồi mới đổi.
  *
- * Khi còn giá trị null, SyuBridge từ chối kết nối (ConnectionState.Unavailable),
- * để tránh gọi nhầm số transaction (có thể trúng hàm cmd = GHI lệnh).
- *
- * Giá trị trong chú thích "cộng đồng" là bản hay gặp, CHƯA kiểm trên máy bạn.
+ * Thêm một lớp an toàn lúc chạy: SyuBridge hỏi INTERFACE_TRANSACTION của từng binder
+ * và từ chối nếu DESCRIPTOR không khớp.
  */
 object SyuIpcSpec {
-    /** Package service. Cộng đồng: "com.syu.ms". */
+    /** Đổi thành true SAU KHI đã đối chiếu các giá trị dưới với máy của bạn. */
+    const val VERIFIED_ON_DEVICE = false
+
     const val SERVICE_PACKAGE = "com.syu.ms"
+    const val SERVICE_CLASS = "app.ToolkitService"
+    const val BIND_ACTION = "com.syu.ms.toolkit"
 
-    /** Action để bind. Cộng đồng: "com.syu.ms.toolkit". Kiểm bằng dumpsys. */
-    val BIND_ACTION: String? = null
+    const val DESCRIPTOR_TOOLKIT = "com.syu.ipc.IRemoteToolkit"
+    const val DESCRIPTOR_MODULE = "com.syu.ipc.IRemoteModule"
+    const val DESCRIPTOR_CALLBACK = "com.syu.ipc.IModuleCallback"
 
-    /** Cộng đồng: "com.syu.ipc.IRemoteToolkit" */
-    val DESCRIPTOR_TOOLKIT: String? = null
-    /** Cộng đồng: "com.syu.ipc.IRemoteModule" */
-    val DESCRIPTOR_MODULE: String? = null
-    /** Cộng đồng: "com.syu.ipc.IModuleCallback" */
-    val DESCRIPTOR_CALLBACK: String? = null
+    /** IRemoteToolkit.getRemoteModule(int) */
+    const val TX_GET_REMOTE_MODULE = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
 
-    /** IRemoteToolkit.getRemoteModule. Cộng đồng: FIRST_CALL_TRANSACTION + 0 */
-    val TX_GET_REMOTE_MODULE: Int? = null
-    /** IRemoteModule.register. Cộng đồng: FIRST_CALL_TRANSACTION + 2 (cmd là +0: KHÔNG BAO GIỜ gọi) */
-    val TX_REGISTER: Int? = null
-    /** IRemoteModule.unregister. Cộng đồng: FIRST_CALL_TRANSACTION + 3 */
-    val TX_UNREGISTER: Int? = null
-    /** IModuleCallback.update (com.syu.ms gọi vào app). Cộng đồng: FIRST_CALL_TRANSACTION + 0 */
-    val TX_CALLBACK_UPDATE: Int? = null
+    // IRemoteModule: cmd = 1 (GHI LỆNH, KHÔNG BAO GIỜ GỌI, cố ý không khai báo ở đây),
+    // get = 2, register = 3, unregister = 4.
+    const val TX_GET = IBinder.FIRST_CALL_TRANSACTION + 1 // = 2
+    const val TX_REGISTER = IBinder.FIRST_CALL_TRANSACTION + 2 // = 3
+    const val TX_UNREGISTER = IBinder.FIRST_CALL_TRANSACTION + 3 // = 4
 
-    /** Tham số update trong register(cb, code, update). 1 = gửi ngay giá trị hiện tại (giả định). */
+    /** IModuleCallback.update (com.syu.ms gọi vào app, oneway) */
+    const val TX_CALLBACK_UPDATE = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
+
+    /** Tham số update trong register(cb, code, update). App gốc dùng 1 (gửi ngay giá trị hiện tại). */
     const val REGISTER_UPDATE_FLAG = 1
 
-    /** Khoảng quét của màn Debug (SPEC: module 0–9, mã 0–2047). */
-    val SCAN_MODULES = 0..9
+    /**
+     * Khoảng quét của màn Debug. Danh sách module của com.syu.ms (theo FYTCanbusMonitor):
+     * 0 main, 1 radio, 2 BT, 3 DVD, 4 sound, 5 iPod, 6 TV, 7 canbus, 8 TPMS, 9 DVR,
+     * 10 steer, 11 customer, 12 OBD, 13 test, 14 can_up, 15 amp, 16 emitter, 17 gsensor.
+     */
+    val SCAN_MODULES = 0..17
     val SCAN_CODES = 0..2047
 
-    @Suppress("unused")
-    private const val FIRST = IBinder.FIRST_CALL_TRANSACTION
-
-    fun missingFields(): List<String> = buildList {
-        if (BIND_ACTION == null) add("BIND_ACTION")
-        if (DESCRIPTOR_TOOLKIT == null) add("DESCRIPTOR_TOOLKIT")
-        if (DESCRIPTOR_MODULE == null) add("DESCRIPTOR_MODULE")
-        if (DESCRIPTOR_CALLBACK == null) add("DESCRIPTOR_CALLBACK")
-        if (TX_GET_REMOTE_MODULE == null) add("TX_GET_REMOTE_MODULE")
-        if (TX_REGISTER == null) add("TX_REGISTER")
-        if (TX_UNREGISTER == null) add("TX_UNREGISTER")
-        if (TX_CALLBACK_UPDATE == null) add("TX_CALLBACK_UPDATE")
+    fun problems(): List<String> = buildList {
+        if (!VERIFIED_ON_DEVICE) add("SyuIpcSpec.VERIFIED_ON_DEVICE = false (chưa đối chiếu với máy, xem docs/device/README.md)")
     }
 }

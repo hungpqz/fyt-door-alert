@@ -1,7 +1,8 @@
 # Chỗ đặt AIDL thật của com.syu.ms (tùy chọn)
 
 Mặc định app KHÔNG dùng AIDL: nó gọi `IBinder.transact` tay, với mọi số transaction
-nằm trong `app/src/main/java/com/fytcan/dooralert/bridge/SyuIpcSpec.kt`.
+nằm trong `app/src/main/java/com/fytcan/dooralert/bridge/SyuIpcSpec.kt`
+(đã điền theo FYTCanbusMonitor, chờ đối chiếu trên máy).
 
 Nếu muốn dùng AIDL sinh code, chép NGUYÊN VĂN các interface lấy bằng jadx từ
 `com.syu.ms.apk` trên chính máy của bạn vào thư mục này (giữ đúng package
