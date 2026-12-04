@@ -35,7 +35,7 @@ class ReadOnlySyuModule(val moduleId: Int, private val binder: IBinder) {
 
     /**
      * Đọc giá trị hiện tại. Định dạng reply: exception, int (0 = null), int[], float[], String[].
-     * TODO(GĐ1): kiểm trên máy với vài mã đã thấy ở màn Debug trước khi dùng cho tính năng.
+     * Chưa dùng ở tính năng nào; để dành cho dashboard sau này.
      */
     fun get(code: Int, args: IntArray? = null): Value? {
         val data = Parcel.obtain()

@@ -7,19 +7,20 @@ import java.io.File
 
 /** labels.json: tên do bạn đặt cho từng module:code ("Cửa lái", "Điện áp"…). */
 class Labels(context: Context) {
-    private val file = File(context.getExternalFilesDir(null), "labels.json")
+    val file = File(context.getExternalFilesDir(null), "labels.json")
     private val map: MutableMap<String, String> = load()
 
+    @Synchronized
     operator fun get(key: CanKey): String? = map[key.toString()]
 
+    @Synchronized
     fun set(key: CanKey, name: String) {
-        if (name.isBlank()) map.remove(key.toString()) else map[key.toString()] = name
-        file.writeText(JSONObject(map as Map<*, *>).toString(2))
+        if (name.isBlank()) map.remove(key.toString()) else map[key.toString()] = name.trim()
+        file.writeText(JSONObject(map.toMap()).toString(2))
     }
 
-    private fun load(): MutableMap<String, String> {
-        if (!file.exists()) return mutableMapOf()
+    private fun load(): MutableMap<String, String> = runCatching {
         val o = JSONObject(file.readText())
-        return o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap()
-    }
+        o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap()
+    }.getOrDefault(mutableMapOf())
 }

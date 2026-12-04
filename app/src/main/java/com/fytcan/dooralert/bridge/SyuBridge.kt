@@ -21,10 +21,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Cầu nối CHỈ ĐỌC tới com.syu.ms.
- * - bind service, linkToDeath, bind lại với backoff 1, 2, 4… 30 s
+ * - kiểm service tồn tại và DESCRIPTOR đúng trước khi làm gì khác
+ * - bind, linkToDeath, bind lại với backoff 1, 2, 4… 30 s
  * - đăng ký lại mọi mã sau khi kết nối lại
  * - đăng ký theo đợt (256 mã / 200 ms) để không làm nghẽn com.syu.ms
  */
@@ -39,15 +41,20 @@ class SyuBridge(private val context: Context) : CanSource {
     private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     override val connection: StateFlow<ConnectionState> = _connection
 
-    private val wanted = java.util.concurrent.ConcurrentHashMap.newKeySet<CanKey>()
-    private val registered = java.util.concurrent.ConcurrentHashMap.newKeySet<CanKey>()
-    private val modules = mutableMapOf<Int, ReadOnlySyuModule?>()
-    private val callbacks = mutableMapOf<Int, ModuleCallbackBinder>()
+    /** Mã nào đang được ai cần (đếm tham chiếu: service và màn Debug cùng nghe được). */
+    private val wanted = ConcurrentHashMap<CanKey, Int>()
+    private val registered: MutableSet<CanKey> = ConcurrentHashMap.newKeySet()
+    private val modules = HashMap<Int, ReadOnlySyuModule?>()
+    private val callbacks = HashMap<Int, ModuleCallbackBinder>()
 
-    private var toolkit: IBinder? = null
-    private var started = false
+    @Volatile private var toolkit: IBinder? = null
+    @Volatile private var started = false
+    @Volatile private var bound = false
     private var backoffMs = 1_000L
     private var registerJob: Job? = null
+
+    /** Số mã đã đăng ký, để hiện trên màn hình. */
+    val registeredCount: Int get() = registered.size
 
     private val deathRecipient = IBinder.DeathRecipient {
         Log.w(TAG, "com.syu.ms died")
@@ -57,6 +64,17 @@ class SyuBridge(private val context: Context) : CanSource {
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (service == null) return onLost()
+            val desc = runCatching { service.interfaceDescriptor }.getOrNull()
+            if (desc != SyuIpcSpec.DESCRIPTOR_TOOLKIT) {
+                // Không đúng interface mong đợi: dừng hẳn, không gọi gì vào binder này.
+                Log.e(TAG, "Sai DESCRIPTOR toolkit: $desc")
+                _connection.value = ConnectionState.Unavailable(
+                    "com.syu.ms trả về interface lạ ($desc). Đã dừng để an toàn.",
+                )
+                started = false
+                unbindQuietly()
+                return
+            }
             Log.i(TAG, "connected $name")
             toolkit = service
             runCatching { service.linkToDeath(deathRecipient, 0) }
@@ -79,52 +97,66 @@ class SyuBridge(private val context: Context) : CanSource {
     override fun stop() {
         started = false
         registerJob?.cancel()
-        runCatching { context.unbindService(conn) }
+        unbindQuietly()
         toolkit = null
+        registered.clear()
         _connection.value = ConnectionState.Disconnected
     }
 
     override fun listen(keys: Collection<CanKey>) {
-        wanted.addAll(keys)
+        for (k in keys) wanted.merge(k, 1, Int::plus)
         scheduleRegister()
     }
 
     override fun stopListening(keys: Collection<CanKey>) {
-        wanted.removeAll(keys.toSet())
+        val drop = ArrayList<CanKey>()
+        for (k in keys) {
+            val left = wanted.computeIfPresent(k) { _, n -> if (n <= 1) null else n - 1 }
+            if (left == null) drop += k
+        }
+        if (drop.isEmpty()) return
         scope.launch {
-            for (k in keys) {
+            for (k in drop) {
                 if (!registered.remove(k)) continue
                 val m = module(k.module) ?: continue
-                val cb = callback(k.module)
-                runCatching { m.unregister(cb, k.code) }
+                runCatching { m.unregister(callback(k.module), k.code) }
             }
         }
     }
 
     private fun bind() {
-        val problems = SyuIpcSpec.problems()
-        if (problems.isNotEmpty()) {
-            _connection.value = ConnectionState.Unavailable(problems.joinToString("; "))
+        val component = ComponentName(SyuIpcSpec.SERVICE_PACKAGE, SyuIpcSpec.SERVICE_CLASS)
+        val intent = Intent(SyuIpcSpec.BIND_ACTION).setComponent(component)
+        val resolved = runCatching { context.packageManager.resolveService(intent, 0) }.getOrNull()
+        if (resolved == null) {
+            _connection.value = ConnectionState.Unavailable(
+                "Không thấy ${component.flattenToShortString()} trên máy (không phải máy FYT?)",
+            )
+            retryLater()
             return
         }
         _connection.value = ConnectionState.Connecting
-        val intent = Intent(SyuIpcSpec.BIND_ACTION)
-            .setComponent(ComponentName(SyuIpcSpec.SERVICE_PACKAGE, SyuIpcSpec.SERVICE_CLASS))
         val ok = runCatching { context.bindService(intent, conn, Context.BIND_AUTO_CREATE) }
             .getOrDefault(false)
+        bound = ok
         if (!ok) {
-            _connection.value = ConnectionState.Unavailable(
-                "bindService thất bại (kiểm <queries> và BIND_ACTION)",
-            )
+            _connection.value = ConnectionState.Unavailable("bindService tới com.syu.ms thất bại")
             retryLater()
         }
+    }
+
+    private fun unbindQuietly() {
+        if (bound) runCatching { context.unbindService(conn) }
+        bound = false
     }
 
     private fun onLost() {
         toolkit = null
         registered.clear()
-        _connection.value = ConnectionState.Disconnected
-        runCatching { context.unbindService(conn) }
+        if (_connection.value !is ConnectionState.Unavailable) {
+            _connection.value = ConnectionState.Disconnected
+        }
+        unbindQuietly()
         retryLater()
     }
 
@@ -140,14 +172,15 @@ class SyuBridge(private val context: Context) : CanSource {
         if (registerJob?.isActive == true) return
         registerJob = scope.launch {
             while (true) {
-                val batch = wanted.filter { it !in registered }.sorted().take(BATCH)
+                val batch = wanted.keys.filter { it !in registered }.sorted().take(BATCH)
                 if (batch.isEmpty()) break
                 for (k in batch) {
                     val m = module(k.module)
-                    if (m == null) { registered.add(k); continue } // module không tồn tại: bỏ qua
-                    runCatching { m.register(callback(k.module), k.code) }
-                        .onFailure { Log.w(TAG, "register $k failed", it) }
-                    registered.add(k)
+                    if (m != null) {
+                        runCatching { m.register(callback(k.module), k.code) }
+                            .onFailure { Log.w(TAG, "register $k failed", it) }
+                    }
+                    registered.add(k) // module không tồn tại cũng đánh dấu để khỏi thử lại
                 }
                 delay(BATCH_DELAY_MS)
             }

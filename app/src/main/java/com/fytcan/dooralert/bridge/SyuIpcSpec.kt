@@ -5,23 +5,20 @@ import android.os.IBinder
 /**
  * Mọi thông số giao tiếp Binder với com.syu.ms nằm ở ĐÂY và CHỈ ở đây.
  *
- * Giá trị dưới đây là bản ĐÃ CÓ NGUỒN: trùng khớp giữa hai nguồn độc lập
- *   - FYTCanbusMonitor (AxesOfEvil, 2022): giao diện dịch ngược từ com.syu.ms trên FYT UIS7862/SC9853i
- *     https://github.com/AxesOfEvil/FYTCanbusMonitor
+ * Giá trị dưới khớp giữa BA nguồn độc lập:
+ *   - FYTCanbusMonitor (AxesOfEvil): dịch ngược com.syu.ms trên FYT UIS7862/SC9853i
+ *   - FYT-Launcher-Mod (vasyl91): dịch ngược com.syu.canbus (client gốc) trên UIS7862
  *   - Dashwheel issue #181: getRemoteModule / register trên FYT UIS8581A
- * nhưng CHƯA kiểm trên firmware của máy bạn. Vì vậy SyuBridge chỉ kết nối khi
- * VERIFIED_ON_DEVICE = true. Cách kiểm (5 phút, xem docs/device/README.md):
- *   adb shell dumpsys package com.syu.ms | grep -B2 -A6 ToolkitService
- *   jadx com.syu.ms.apk rồi grep "TRANSACTION_\|DESCRIPTOR" trong com/syu/ipc
- * Nếu khớp hết, đổi VERIFIED_ON_DEVICE thành true. Nếu khác, sửa số rồi mới đổi.
  *
- * Thêm một lớp an toàn lúc chạy: SyuBridge hỏi INTERFACE_TRANSACTION của từng binder
- * và từ chối nếu DESCRIPTOR không khớp.
+ * An toàn khi chạy (SyuBridge kiểm trước khi đăng ký bất kỳ mã nào):
+ *   1. Service com.syu.ms/app.ToolkitService phải tồn tại.
+ *   2. DESCRIPTOR của toolkit và của từng module phải đúng như dưới (hỏi INTERFACE_TRANSACTION).
+ *   3. Chỉ gọi getRemoteModule, register, unregister (đúng như app gốc com.syu.canbus).
+ *      Số của cmd (ghi lệnh) không hề có trong code.
+ * Có thể tắt kết nối trong màn Cài đặt (chuyển sang phát lại log).
+ * Kết quả đối chiếu trên máy thật ghi vào docs/device/README.md.
  */
 object SyuIpcSpec {
-    /** Đổi thành true SAU KHI đã đối chiếu các giá trị dưới với máy của bạn. */
-    const val VERIFIED_ON_DEVICE = false
-
     const val SERVICE_PACKAGE = "com.syu.ms"
     const val SERVICE_CLASS = "app.ToolkitService"
     const val BIND_ACTION = "com.syu.ms.toolkit"
@@ -52,8 +49,4 @@ object SyuIpcSpec {
      */
     val SCAN_MODULES = 0..17
     val SCAN_CODES = 0..2047
-
-    fun problems(): List<String> = buildList {
-        if (!VERIFIED_ON_DEVICE) add("SyuIpcSpec.VERIFIED_ON_DEVICE = false (chưa đối chiếu với máy, xem docs/device/README.md)")
-    }
 }

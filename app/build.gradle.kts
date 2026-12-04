@@ -12,19 +12,34 @@ android {
         applicationId = "com.fytcan.dooralert"
         minSdk = 29          // Android 10 (FYT UIS7862). Kiểm: adb shell getprop ro.build.version.sdk
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // Khóa debug cố định trong repo: APK build trên máy bạn và trên GitHub Actions cùng chữ ký,
+    // nên `adb install -r` cập nhật được mà không phải gỡ app (mất cấu hình).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
     buildFeatures {
         compose = true
-        aidl = true          // để sẵn: chép AIDL thật từ jadx vào src/main/aidl/com/syu/ipc/
+        aidl = true          // tùy chọn: chép AIDL thật từ jadx vào src/main/aidl/com/syu/ipc/
         buildConfig = true
     }
 

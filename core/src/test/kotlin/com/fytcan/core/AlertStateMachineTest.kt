@@ -26,6 +26,14 @@ class AlertStateMachineTest {
         assertFalse(sm.tick(6_000).showOverlay)
     }
 
+    @Test fun fastBeepWhenMoving() {
+        val sm = AlertStateMachine()
+        sm.update(fl, 0)
+        assertEquals(2_000L, sm.tick(2_000).beepIntervalMs)
+        sm.setSpeed(30.0)
+        assertEquals(500L, sm.tick(2_100).beepIntervalMs)
+    }
+
     @Test fun muteSilencesFor60sButKeepsOverlay() {
         val sm = AlertStateMachine()
         sm.update(fl, 0); sm.tick(2_000)

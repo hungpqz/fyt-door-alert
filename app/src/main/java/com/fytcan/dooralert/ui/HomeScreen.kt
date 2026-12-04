@@ -1,0 +1,153 @@
+package com.fytcan.dooralert.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.fytcan.core.ConnectionState
+import com.fytcan.core.Door
+import com.fytcan.dooralert.Graph
+import com.fytcan.dooralert.alert.DoorAlertService
+import com.fytcan.dooralert.bridge.SyuBridge
+import kotlinx.coroutines.delay
+
+@Composable
+fun HomeScreen(go: (Screen) -> Unit) {
+    val ctx = LocalContext.current
+    val settings = Graph.settings(ctx)
+    val source = Graph.source(ctx)
+    val conn by source.connection.collectAsState()
+    val running by DoorAlertService.running.collectAsState()
+    val open by DoorAlertService.openDoors.collectAsState()
+    val speed by DoorAlertService.speed.collectAsState()
+    val profile by Graph.profiles(ctx).profile.collectAsState()
+    val alertEnabled by settings.alertEnabled.collectAsState()
+
+    // Trạng thái quyền: đọc lại định kỳ vì người dùng cấp quyền ở màn hình khác.
+    var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    var ignoringBattery by remember { mutableStateOf(true) }
+    var registered by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            canOverlay = Settings.canDrawOverlays(ctx)
+            ignoringBattery = ctx.getSystemService(PowerManager::class.java)
+                .isIgnoringBatteryOptimizations(ctx.packageName)
+            registered = (source as? SyuBridge)?.registeredCount ?: 0
+            delay(1_000)
+        }
+    }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val needNotif = Build.VERSION.SDK_INT >= 33 &&
+        ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("FYT UIS7862 · hộp CAN Raise · Ford Fiesta 2014")
+
+        SectionTitle("Trạng thái")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("com.syu.ms: ")
+            Pill(conn.vi(), when (conn) {
+                ConnectionState.Connected -> Green
+                ConnectionState.Connecting -> Amber
+                else -> Red
+            })
+        }
+        if (source is SyuBridge) Text("Đang nghe $registered mã")
+        Text("Dịch vụ cảnh báo: " + if (running) "đang chạy" else "đã dừng")
+        Text("Cửa đang mở: " + if (open.isEmpty()) "không" else Door.entries.filter { it in open }.joinToString { it.labelVi })
+        speed?.let { Text("Tốc độ: %.0f km/h".format(it)) }
+
+        if (!canOverlay) {
+            InfoCard("Chưa có quyền hiện cửa sổ nổi", "Bấm nút dưới, hoặc chạy: adb shell appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
+            Button(onClick = {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+            }) { Text("Cấp quyền hiện overlay") }
+        }
+        if (needNotif) {
+            Button(onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Cho phép thông báo") }
+        }
+        if (!ignoringBattery) {
+            OutlinedButton(onClick = {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                }.onFailure { Toast.makeText(ctx, "Dùng: adb shell dumpsys deviceidle whitelist +${ctx.packageName}", Toast.LENGTH_LONG).show() }
+            }) { Text("Không tối ưu pin cho app (để không bị tắt)") }
+        }
+        if (profile.isGuess) {
+            InfoCard("Mã cửa đang dùng giá trị mặc định",
+                "Lấy từ app gốc FYT cho Raise Fiesta, chưa kiểm trên xe bạn. Vào \"Cửa & hiệu chỉnh\", mở từng cửa xem có đổi sang MỞ không.")
+        }
+
+        SectionTitle("Cảnh báo")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = alertEnabled, onCheckedChange = {
+                settings.setAlertEnabled(it)
+                if (it) DoorAlertService.start(ctx) else DoorAlertService.stop(ctx)
+            })
+            Spacer(Modifier.width(8.dp))
+            Text(if (alertEnabled) "Bật cảnh báo cửa" else "Cảnh báo đang tắt")
+        }
+        var vol by remember { mutableFloatStateOf(settings.beepVolume.toFloat()) }
+        Text("Âm lượng bíp: ${vol.toInt()}")
+        Slider(value = vol, onValueChange = { vol = it }, valueRange = 0f..100f,
+            onValueChangeFinished = { settings.beepVolume = vol.toInt() })
+        Button(onClick = { DoorAlertService.test(ctx) }, Modifier.fillMaxWidth()) { Text("Thử cảnh báo (6 giây)") }
+
+        SectionTitle("Công cụ")
+        Button(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }
+        OutlinedButton(onClick = { go(Screen.Wizard) }, Modifier.fillMaxWidth()) { Text("Wizard dò cửa 3/3 (khi mặc định sai)") }
+        OutlinedButton(onClick = { go(Screen.Debug) }, Modifier.fillMaxWidth()) { Text("Debug CAN: xem mọi mã") }
+        OutlinedButton(onClick = { go(Screen.Diagnostics) }, Modifier.fillMaxWidth()) { Text("Chẩn đoán phần cứng") }
+
+        SectionTitle("Nâng cao")
+        var fake by remember { mutableStateOf(settings.useFake) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = fake, onCheckedChange = {
+                fake = it
+                DoorAlertService.stop(ctx)
+                Graph.switchSource(ctx, it)
+                if (alertEnabled) DoorAlertService.start(ctx)
+            })
+            Spacer(Modifier.width(8.dp))
+            Text("Phát lại log thay cho com.syu.ms (file replay.csv)")
+        }
+        if (fake) Text("Chép một log CSV từ Debug thành ${Graph.replayFile(ctx).path}")
+    }
+}
