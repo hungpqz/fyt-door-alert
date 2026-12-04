@@ -63,6 +63,13 @@ chính, mở app bất kỳ, trợ lý giọng nói, tắt tiếng cảnh báo c
 `keymap.json`. Phím đã gán chạy nền (MonitorService), kể cả khi đóng app. Chỉ đọc mã phím, không
 gửi gì xuống CAN. Phím 1/2/5 máy đã tự xử lý, không nên gán trùng.
 
+## Điện áp ắc quy trên thanh trạng thái (0.4.1)
+
+Trang chủ → "Hiển thị thử & ghi log": bật "Điện áp ắc quy thành biểu tượng" (biểu tượng thông
+báo vẽ chữ số, vd 12.5) và/hoặc "Chữ điện áp đè lên thanh trạng thái" (chọn Trái/Giữa/Phải; đỏ
+< 11,8 V, vàng < 12,2 V, xanh khi máy nổ). App thường không thêm được biểu tượng hệ thống như
+wifi, nên đây là hai cách thay thế.
+
 ## Âm báo không kêu?
 
 Từ 0.3.1 tiếng bíp phát bằng AudioTrack trên luồng chọn được (Trang chủ → Cảnh báo). Mặc định là

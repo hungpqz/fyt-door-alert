@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Mở app cũng là một cơ hội để (khởi động lại) service.
         if (Graph.settings(this).alertEnabled.value) DoorAlertService.start(this)
-        if (Graph.settings(this).panelEnabled.value || Graph.keys(this).map.value.isNotEmpty()) MonitorService.start(this)
+        if (Graph.settings(this).panelEnabled.value || Graph.settings(this).wantsVoltage || Graph.keys(this).map.value.isNotEmpty()) MonitorService.start(this)
         setContent {
             MaterialTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }

@@ -71,16 +71,37 @@ class MonitorService : Service() {
                 if (!keyRepo.learning.value) fire.forEach { KeyActionRunner.run(this@MonitorService, it) }
             }
         }
+        voltOverlay = VoltageOverlay(this)
         scope.launch {
             while (isActive) {
                 val session = LogSession.state.value
                 val showPanel = settings.panelEnabled.value || session.active
-                if (!showPanel && keyRepo.map.value.isEmpty()) {
-                    panel.hide(); stopSelf(); break
+                if (!showPanel && keyRepo.map.value.isEmpty() && !settings.wantsVoltage) {
+                    panel.hide(); voltOverlay.hide(); stopSelf(); break
                 }
                 if (showPanel) panel.update(board.lines(), session) else panel.hide()
+                updateVoltage(board.voltage())
                 delay(250)
             }
+        }
+    }
+
+    private lateinit var voltOverlay: VoltageOverlay
+    private var shownVolt: String? = null
+
+    /** Điện áp lên thanh trạng thái: biểu tượng thông báo (đổi khi lệch ≥ 0,1 V) và/hoặc chữ đè. */
+    private fun updateVoltage(v: Pair<Double, Boolean>?) {
+        val settings = Graph.settings(this)
+        if (settings.voltOverlay.value && v != null) {
+            voltOverlay.show(v.first, v.second, settings.voltOverlayPos)
+        } else {
+            voltOverlay.hide()
+        }
+        val key = if (settings.voltStatus.value && v != null) VoltageIndicator.text(v.first) + v.second else null
+        if (key != shownVolt) {
+            shownVolt = key
+            getSystemService(NotificationManager::class.java)
+                .notify(NOTIF_ID, notification(if (settings.voltStatus.value) v else null))
         }
     }
 
@@ -90,23 +111,35 @@ class MonitorService : Service() {
         scope.cancel()
         Graph.source(this).stopListening(listening)
         panel.hide()
+        if (::voltOverlay.isInitialized) voltOverlay.hide()
         super.onDestroy()
     }
 
-    private fun startAsForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Bảng tín hiệu / ghi log", NotificationManager.IMPORTANCE_LOW))
+    private fun notification(volt: Pair<Double, Boolean>?): Notification {
         val pi = PendingIntent.getActivity(
             this, 1, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n: Notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("DoorAlert: bảng tín hiệu")
-            .setContentText("Bảng tín hiệu / ghi log / phím xe đã gán")
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+        val b = Notification.Builder(this, CHANNEL)
             .setContentIntent(pi)
             .setOngoing(true)
-            .build()
+            .setOnlyAlertOnce(true)
+        if (volt != null) {
+            b.setSmallIcon(VoltageIndicator.icon(this, volt.first))
+                .setContentTitle("Ắc quy ${VoltageIndicator.text(volt.first)} V")
+                .setContentText(if (volt.second) "Máy đang nổ (sạc)" else "Máy tắt")
+        } else {
+            b.setSmallIcon(android.R.drawable.ic_menu_info_details)
+                .setContentTitle("DoorAlert: dịch vụ nền")
+                .setContentText("Bảng tín hiệu / ghi log / phím xe / điện áp")
+        }
+        return b.build()
+    }
+
+    private fun startAsForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dịch vụ nền (bảng tín hiệu, phím, điện áp)", NotificationManager.IMPORTANCE_LOW))
+        val n = notification(null)
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {

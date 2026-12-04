@@ -32,6 +32,11 @@ class LiveBoard(source: CanSource, profile: StateFlow<DoorProfile>, labels: Labe
 
     fun noteFor(ev: CanEvent): String = synchronized(board) { board.noteFor(ev) }
 
+    /** Điện áp (V) và máy nổ hay không; null nếu chưa có dữ liệu. */
+    fun voltage(): Pair<Double, Boolean>? = synchronized(board) {
+        board.voltage()?.let { it to (board.engineOn() == true) }
+    }
+
     val eventCount: Long get() = synchronized(board) { board.eventCount }
 
     fun close() = scope.cancel()

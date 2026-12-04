@@ -151,6 +151,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text("Bảng tín hiệu nổi: điện áp, số lùi, đèn, tốc độ, vòng tua, cửa, phím vô lăng")
         }
+        VoltageSettings()
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
         Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }
 
@@ -215,5 +216,35 @@ private fun BeepSettings() {
         Switch(checked = duck, onCheckedChange = { duck = it; settings.duckMusic = it })
         Spacer(Modifier.width(8.dp))
         Text("Nhỏ nhạc Android khi đang bíp")
+    }
+}
+
+/** Điện áp ắc quy trên thanh trạng thái: biểu tượng thông báo và/hoặc chữ đè. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VoltageSettings() {
+    val ctx = LocalContext.current
+    val settings = Graph.settings(ctx)
+    val status by settings.voltStatus.collectAsState()
+    val overlay by settings.voltOverlay.collectAsState()
+    var pos by remember { mutableIntStateOf(settings.voltOverlayPos) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = status, onCheckedChange = {
+            settings.setVoltStatus(it); if (it) MonitorService.start(ctx)
+        })
+        Spacer(Modifier.width(8.dp))
+        Text("Điện áp ắc quy thành biểu tượng trên thanh trạng thái")
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = overlay, onCheckedChange = {
+            settings.setVoltOverlay(it); if (it) MonitorService.start(ctx)
+        })
+        Spacer(Modifier.width(8.dp))
+        Text("Chữ điện áp đè lên thanh trạng thái (khi máy ẩn biểu tượng)")
+    }
+    if (overlay) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("Trái", "Giữa", "Phải").forEachIndexed { i, l ->
+            FilterChip(selected = pos == i, onClick = { pos = i; settings.voltOverlayPos = i }, label = { Text(l) })
+        }
     }
 }

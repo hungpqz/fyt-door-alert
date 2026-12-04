@@ -114,6 +114,12 @@ class SignalBoard(
         return out
     }
 
+    /** Điện áp ắc quy hiện tại (V), null nếu chưa có. */
+    fun voltage(): Double? {
+        val v = profile.voltage ?: return null
+        return last[v.key]?.let { v.read(it) }
+    }
+
     /** null nếu không có mã điện áp hoặc chưa có dữ liệu. */
     fun engineOn(): Boolean? {
         val v = profile.voltage ?: return null

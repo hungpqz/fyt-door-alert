@@ -31,6 +31,24 @@ class Settings(context: Context) {
         get() = sp.getBoolean(K_DUCK, true)
         set(v) { sp.edit().putBoolean(K_DUCK, v).apply() }
 
+    private val _voltStatus = MutableStateFlow(sp.getBoolean(K_VOLT_STATUS, false))
+    /** Điện áp ắc quy làm biểu tượng thông báo trên thanh trạng thái. */
+    val voltStatus: StateFlow<Boolean> = _voltStatus
+    fun setVoltStatus(v: Boolean) { sp.edit().putBoolean(K_VOLT_STATUS, v).apply(); _voltStatus.value = v }
+
+    private val _voltOverlay = MutableStateFlow(sp.getBoolean(K_VOLT_OVERLAY, false))
+    /** Chữ điện áp nhỏ đè lên thanh trạng thái (khi biểu tượng thông báo bị FYT ẩn). */
+    val voltOverlay: StateFlow<Boolean> = _voltOverlay
+    fun setVoltOverlay(v: Boolean) { sp.edit().putBoolean(K_VOLT_OVERLAY, v).apply(); _voltOverlay.value = v }
+
+    /** Vị trí chữ điện áp: 0 trái, 1 giữa, 2 phải. */
+    var voltOverlayPos: Int
+        get() = sp.getInt(K_VOLT_POS, 1)
+        set(v) { sp.edit().putInt(K_VOLT_POS, v.coerceIn(0, 2)).apply() }
+
+    /** Cần dịch vụ nền phụ cho phần điện áp không. */
+    val wantsVoltage: Boolean get() = _voltStatus.value || _voltOverlay.value
+
     private val _panelEnabled = MutableStateFlow(sp.getBoolean(K_PANEL, false))
     /** Bảng tín hiệu nổi (điện áp, số lùi, đèn, tốc độ, phím…) đè lên mọi app. */
     val panelEnabled: StateFlow<Boolean> = _panelEnabled
@@ -51,6 +69,9 @@ class Settings(context: Context) {
         const val K_VOL = "beep_volume"
         const val K_PANEL = "signal_panel"
         const val K_STREAM = "beep_stream"
+        const val K_VOLT_STATUS = "volt_status"
+        const val K_VOLT_OVERLAY = "volt_overlay"
+        const val K_VOLT_POS = "volt_pos"
         const val K_DUCK = "duck_music"
     }
 }
