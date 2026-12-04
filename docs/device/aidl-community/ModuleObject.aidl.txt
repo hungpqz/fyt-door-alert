@@ -1,0 +1,3 @@
+// BẢN CỘNG ĐỒNG, CHƯA KIỂM TRÊN MÁY BẠN. Chỉ để tham khảo; đối chiếu với jadx.
+package com.syu.ipc;
+parcelable ModuleObject;   // chứa int[] ints, float[] flts, String[] strs

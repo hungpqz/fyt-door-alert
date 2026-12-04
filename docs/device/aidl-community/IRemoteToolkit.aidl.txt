@@ -1,0 +1,6 @@
+// BẢN CỘNG ĐỒNG, CHƯA KIỂM TRÊN MÁY BẠN. Chỉ để tham khảo; đối chiếu với jadx.
+package com.syu.ipc;
+import com.syu.ipc.IRemoteModule;
+interface IRemoteToolkit {
+    IRemoteModule getRemoteModule(int moduleCode);
+}

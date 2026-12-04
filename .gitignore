@@ -1,0 +1,14 @@
+.gradle/
+build/
+/local.properties
+/.idea/
+*.iml
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+# Không commit APK gốc của FYT hay mã dịch ngược đầy đủ (bản quyền, dung lượng)
+docs/device/*.apk
+docs/device/syu_ms_src/
+# Log CAN kéo về từ máy
+canlog/
