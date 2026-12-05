@@ -37,10 +37,10 @@ class AssistantService : Service() {
         startAsForeground()
         val s = Assistant.session(this)
         val prefs = AssistantPrefs.get(this)
-        overlay = AssistantOverlay(this) { s.toggle() }
+        overlay = AssistantOverlay(this, onMic = { s.toggle() }, onClose = { s.stop() })
         scope.launch {
             combine(s.state, s.lines, prefs.floatingButton) { st, lines, fl -> Triple(st, lines, fl) }.collect { (st, lines, fl) ->
-                overlay.render(st, lines.lastOrNull(), fl)
+                overlay.render(st, lines, fl)
                 idleStop?.cancel()
                 if (st == AsstState.Idle && !fl) idleStop = scope.launch { delay(60_000); stopSelf() }
             }
