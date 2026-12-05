@@ -31,6 +31,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean(K_VOICE, true)
         set(v) { sp.edit().putBoolean(K_VOICE, v).apply() }
 
+    /** Ẩn DoorAlert khỏi danh sách app gần đây khi rời app, để "Xóa hết" không tắt app. */
+    var hideFromRecents: Boolean
+        get() = sp.getBoolean(K_HIDE_RECENTS, true)
+        set(v) { sp.edit().putBoolean(K_HIDE_RECENTS, v).apply() }
+
     /** Nhỏ nhạc/radio Android khi đang bíp (audio focus tạm thời). */
     var duckMusic: Boolean
         get() = sp.getBoolean(K_DUCK, true)
@@ -88,6 +93,7 @@ class Settings(context: Context) {
         const val K_VOL = "beep_volume"
         const val K_PANEL = "signal_panel"
         const val K_STREAM = "beep_stream"
+        const val K_HIDE_RECENTS = "hide_recents"
         const val K_VOICE = "voice_alert"
         const val K_OBD_ADDR = "obd_address"
         const val K_OBD_NAME = "obd_name"

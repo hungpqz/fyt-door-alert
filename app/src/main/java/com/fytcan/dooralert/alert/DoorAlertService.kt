@@ -135,6 +135,12 @@ class DoorAlertService : Service() {
         return START_STICKY
     }
 
+    /** Người dùng gỡ app khỏi danh sách gần đây / "Xóa hết": hẹn tự bật lại. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Autostart.onTaskRemoved(this)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         _running.value = false
         scope.cancel()

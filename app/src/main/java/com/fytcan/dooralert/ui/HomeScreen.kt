@@ -276,6 +276,12 @@ private fun AutostartCard() {
             "Cài đặt máy → Ứng dụng → DoorAlert: bật Tự khởi động / Chạy nền (nếu có), và " +
             "thêm app vào danh sách khởi động cùng máy hoặc danh sách không bị dọn khi ngủ (tên mục tùy bản firmware).",
     )
+    var hideRecents by remember { mutableStateOf(Graph.settings(ctx).hideFromRecents) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = hideRecents, onCheckedChange = { hideRecents = it; Graph.settings(ctx).hideFromRecents = it })
+        Spacer(Modifier.width(8.dp))
+        Text("Ẩn DoorAlert khỏi danh sách app gần đây khi thoát app (để \"Xóa hết\" không tắt app)")
+    }
     OutlinedButton(onClick = {
         runCatching {
             ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))

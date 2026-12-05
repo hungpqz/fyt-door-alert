@@ -10,6 +10,12 @@ import android.content.Intent
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Autostart.ensure(context, intent.action ?: "?")
+        val a = intent.action ?: "?"
+        // Nhịp tim chỉ ghi nhật ký khi dịch vụ đã chết (tránh đầy nhật ký).
+        if (a == Autostart.ACTION_HEARTBEAT && DoorAlertService.running.value) {
+            Autostart.scheduleHeartbeat(context)
+            return
+        }
+        Autostart.ensure(context, if (a == Autostart.ACTION_HEARTBEAT) "nhịp tim" else a)
     }
 }

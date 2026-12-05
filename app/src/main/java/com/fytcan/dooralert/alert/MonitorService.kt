@@ -123,6 +123,12 @@ class MonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
+    /** Người dùng gỡ app khỏi danh sách gần đây / "Xóa hết": hẹn tự bật lại. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Autostart.onTaskRemoved(this)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         scope.cancel()
         ObdManager.stop()

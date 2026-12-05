@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Mở app cũng là một cơ hội để (khởi động lại) service.
         Autostart.ensure(this, "mở app")
+        Autostart.applyRecents(this, false)
         setContent {
             MaterialTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }
@@ -83,5 +84,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Autostart.applyRecents(this, false)
+    }
+
+    /** Rời app: ẩn khỏi danh sách gần đây để nút "Xóa hết" không đụng tới DoorAlert. */
+    override fun onStop() {
+        super.onStop()
+        if (Graph.settings(this).hideFromRecents) Autostart.applyRecents(this, true)
     }
 }
