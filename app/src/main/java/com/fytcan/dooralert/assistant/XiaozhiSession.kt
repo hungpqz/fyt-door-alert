@@ -117,6 +117,7 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
         closing = false
         startJob = scope.launch {
             _state.value = AsstState.Connecting
+            requestFocus()   // tắt tiếng app khác ngay khi bấm, trả lại khi xong (stop)
             val cfg = ensureConfig() ?: return@launch
             if (!open(cfg)) {
                 // Token có thể đã hết hạn: hỏi lại OTA một lần.
@@ -124,7 +125,6 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
                 val again = ensureConfig() ?: return@launch
                 if (!open(again)) { fail("Không kết nối được máy chủ Xiaozhi"); return@launch }
             }
-            requestFocus()
             beginListening()
         }
     }
@@ -336,9 +336,12 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
     }
 
     private fun requestFocus() {
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        // Giống Kiki: các app khác tạm dừng/tắt tiếng khi đang nghe và trả lời (hoặc chỉ nhỏ lại nếu người dùng chọn).
+        val gain = if (prefs.muteOthers) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        val req = AudioFocusRequest.Builder(gain)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { }
             .build()
         runCatching { am.requestAudioFocus(req) }
         focus = req

@@ -138,6 +138,12 @@ fun AssistantScreen(go: (Screen) -> Unit) {
             Switch(checked = cont, onCheckedChange = { cont = it; prefs.continueConversation = it })
         }
 
+        var mute by remember { mutableStateOf(prefs.muteOthers) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tắt tiếng app khác khi đang nói chuyện (tắt = chỉ giảm nhỏ)", Modifier.weight(1f))
+            Switch(checked = mute, onCheckedChange = { mute = it; prefs.muteOthers = it })
+        }
+
         SectionTitle("Địa chỉ đã lưu")
         SavedPlace.entries.forEach { p ->
             var v by remember(places) { mutableStateOf(places[p].orEmpty()) }

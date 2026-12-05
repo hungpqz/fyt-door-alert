@@ -70,6 +70,11 @@ class AssistantPrefs private constructor(ctx: Context) {
         get() = sp.getBoolean(K_CONT, true)
         set(v) { sp.edit().putBoolean(K_CONT, v).apply() }
 
+    /** true = tắt tiếng app khác khi đang nói chuyện (như Kiki); false = chỉ giảm nhỏ. */
+    var muteOthers: Boolean
+        get() = sp.getBoolean(K_MUTE, true)
+        set(v) { sp.edit().putBoolean(K_MUTE, v).apply() }
+
     fun config() = AssistantConfig(_places.value, _custom.value)
 
     companion object {
@@ -81,6 +86,7 @@ class AssistantPrefs private constructor(ctx: Context) {
         private const val K_CUSTOM = "custom_commands"
         private const val K_FLOAT = "floating_button"
         private const val K_CONT = "continue_conversation"
+        private const val K_MUTE = "mute_others"
 
         @Volatile private var inst: AssistantPrefs? = null
         fun get(ctx: Context): AssistantPrefs = inst ?: synchronized(this) {
