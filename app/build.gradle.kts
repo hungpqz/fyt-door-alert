@@ -12,8 +12,8 @@ android {
         applicationId = "com.fytcan.dooralert"
         minSdk = 29          // Android 10 (FYT UIS7862). Kiểm: adb shell getprop ro.build.version.sdk
         targetSdk = 34
-        versionCode = 6
-        versionName = "0.4.1"
+        versionCode = 7
+        versionName = "0.4.2"
     }
 
     // Khóa debug cố định trong repo: APK build trên máy bạn và trên GitHub Actions cùng chữ ký,

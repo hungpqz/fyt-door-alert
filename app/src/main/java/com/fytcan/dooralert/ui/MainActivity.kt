@@ -20,7 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
-import com.fytcan.dooralert.alert.MonitorService
+import com.fytcan.dooralert.alert.Autostart
 
 enum class Screen(val title: String) {
     Home("DoorAlert"),
@@ -40,8 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Mở app cũng là một cơ hội để (khởi động lại) service.
-        if (Graph.settings(this).alertEnabled.value) DoorAlertService.start(this)
-        if (Graph.settings(this).panelEnabled.value || Graph.settings(this).wantsVoltage || Graph.keys(this).map.value.isNotEmpty()) MonitorService.start(this)
+        Autostart.ensure(this, "mở app")
         setContent {
             MaterialTheme {
                 var screen by rememberSaveable { mutableStateOf(Screen.Home) }

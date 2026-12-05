@@ -69,7 +69,23 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Khởi động nhanh (nhiều máy Android xe dùng thay cho khởi động lạnh) -->
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.REBOOT" />
+                <!-- Tín hiệu ACC/thức dậy có thể có trên máy FYT/Android xe: CHƯA xác minh trên máy
+                     này. Nghe thêm vô hại; start_log.txt cho biết cái nào thực sự đến. -->
+                <action android:name="com.fyt.boot.ACCON" />
+                <action android:name="com.glsx.boot.ACCON" />
+                <action android:name="android.intent.action.ACC_ON" />
+                <action android:name="com.syu.ms.ACC_ON" />
+                <action android:name="android.intent.action.ACTION_MDC_ACCON" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".alert.WatchdogJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

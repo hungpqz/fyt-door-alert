@@ -20,7 +20,7 @@ object Exporter {
         val root = context.getExternalFilesDir(null) ?: error("Không có bộ nhớ ngoài")
         val files = buildList {
             File(root, "canlog").listFiles()?.let { addAll(it) }
-            listOf("labels.json", "door_profile.json", "diag_report.json")
+            listOf("labels.json", "door_profile.json", "diag_report.json", "keymap.json", "start_log.txt")
                 .map { File(root, it) }.filter { it.exists() }.forEach { add(it) }
         }
         val name = "DoorAlert-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".zip"

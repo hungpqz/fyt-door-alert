@@ -49,6 +49,7 @@ class DoorAlertService : Service() {
             // FYT ngủ sâu khi tắt khóa: lúc màn hình sáng lại thì đảm bảo kết nối còn sống.
             Log.i(TAG, "wake: ${i.action}")
             Graph.source(c).start()
+            Autostart.ensure(c, i.action ?: "thức dậy")
         }
     }
 

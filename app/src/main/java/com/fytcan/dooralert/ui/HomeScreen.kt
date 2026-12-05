@@ -11,6 +11,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import com.fytcan.dooralert.alert.Autostart
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import com.fytcan.dooralert.alert.BeepStream
 import com.fytcan.dooralert.alert.Beeper
 import androidx.compose.runtime.DisposableEffect
@@ -124,6 +128,8 @@ fun HomeScreen(go: (Screen) -> Unit) {
             InfoCard("Mã cửa đang dùng giá trị mặc định",
                 "Lấy từ app gốc FYT cho Raise Fiesta, chưa kiểm trên xe bạn. Vào \"Cửa & hiệu chỉnh\", mở từng cửa xem có đổi sang MỞ không.")
         }
+
+        AutostartCard()
 
         SectionTitle("Cảnh báo")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,4 +253,28 @@ private fun VoltageSettings() {
             FilterChip(selected = pos == i, onClick = { pos = i; settings.voltOverlayPos = i }, label = { Text(l) })
         }
     }
+}
+
+/** Chạy cùng màn: nhật ký khởi động + hướng dẫn cài đặt trên máy FYT. */
+@Composable
+private fun AutostartCard() {
+    val ctx = LocalContext.current
+    var lines by remember { mutableStateOf(Autostart.recent(ctx)) }
+    LaunchedEffect(Unit) { while (true) { lines = Autostart.recent(ctx); delay(3_000) } }
+    SectionTitle("Chạy cùng màn")
+    Text(
+        "App tự bật lại khi máy khởi động, khi màn sáng lại và 15 phút kiểm 1 lần. " +
+            "Nếu tắt xe mở lại mà app vẫn tắt: máy FYT đã buộc dừng app khi ngủ. Khi đó vào " +
+            "Cài đặt máy → Ứng dụng → DoorAlert: bật Tự khởi động / Chạy nền (nếu có), và " +
+            "thêm app vào danh sách khởi động cùng máy hoặc danh sách không bị dọn khi ngủ (tên mục tùy bản firmware).",
+    )
+    OutlinedButton(onClick = {
+        runCatching {
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }, Modifier.fillMaxWidth()) { Text("Mở cài đặt của app") }
+    Text("Nhật ký khởi động (mới nhất trước):", fontWeight = FontWeight.Bold)
+    Text(if (lines.isEmpty()) "(chưa có)" else lines.joinToString("\n"), fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall)
 }

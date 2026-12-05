@@ -90,12 +90,18 @@ Số thứ tự các hàm khớp giữa ba nguồn độc lập (FYTCanbusMonito
 xem `SyuIpcSpec.kt`. Muốn chắc tuyệt đối, đối chiếu theo [docs/device/README.md](docs/device/README.md).
 Có thể tắt kết nối thật ở trang chính (mục Nâng cao: phát lại log).
 
-## Giữ app sống khi xe tắt máy
+## Giữ app sống khi xe tắt máy (0.4.2)
 
-- Service tự chạy khi bật máy, khi cập nhật app, và kiểm lại kết nối mỗi khi màn hình sáng.
-- FYT ngủ sâu khi tắt khóa và có thể kill app không nằm trong danh sách của hãng. Nếu sau khi bật lại xe
-  mà thông báo "DoorAlert đang chạy" biến mất: thêm app vào danh sách khởi động của
-  [FET (Fyt Extra Tool)](https://xdaforums.com/t/fet-fyt-extra-tool.4653315/).
+App tự bật lại (không cần root) khi:
+- máy khởi động lạnh hoặc khởi động nhanh (BOOT_COMPLETED, LOCKED_BOOT_COMPLETED, QUICKBOOT_POWERON),
+- cập nhật app, màn hình sáng lại (khi app còn sống),
+- nhận tín hiệu ACC/thức dậy mà máy FYT có thể gửi (tên tín hiệu chưa xác minh trên máy này),
+- job canh chừng 15 phút/lần (giữ qua khởi động lại).
+
+Mỗi lần bật lại được ghi ở Trang chủ → "Chạy cùng màn" (file `start_log.txt`, có trong Xuất zip).
+Nếu tắt xe mở lại mà nhật ký không có dòng mới: máy FYT đã **buộc dừng** app khi ngủ, Android chặn
+mọi tín hiệu tới app cho tới khi mở app bằng tay. Khi đó vào Cài đặt máy → Ứng dụng → DoorAlert và
+bật tự khởi động/chạy nền nếu firmware có, hoặc thêm app vào danh sách khởi động cùng máy của firmware.
 
 ## Build từ mã nguồn
 ```bash
