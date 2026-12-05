@@ -60,7 +60,7 @@ class AssistantPrefs private constructor(ctx: Context) {
         }
     }.getOrDefault(emptyList())
 
-    private val _floating = MutableStateFlow(sp.getBoolean(K_FLOAT, false))
+    private val _floating = MutableStateFlow(sp.getBoolean(K_FLOAT, true))
     /** Nút micro nổi trên mọi app. */
     val floatingButton: StateFlow<Boolean> = _floating
     fun setFloating(v: Boolean) { sp.edit().putBoolean(K_FLOAT, v).apply(); _floating.value = v }
