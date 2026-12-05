@@ -16,6 +16,7 @@ import android.util.Log
 import com.fytcan.core.AlertStateMachine
 import com.fytcan.core.CanKey
 import com.fytcan.core.Door
+import com.fytcan.core.DoorSpeech
 import com.fytcan.core.DoorStateTracker
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.ui.MainActivity
@@ -38,6 +39,8 @@ class DoorAlertService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var overlay: OverlayController
     private lateinit var beeper: Beeper
+    private lateinit var voice: DoorVoice
+    private val speech = DoorSpeech()
     private val sm = AlertStateMachine()
     private var listening: Set<CanKey> = emptySet()
     private var collectJob: Job? = null
@@ -61,6 +64,7 @@ class DoorAlertService : Service() {
         overlay = OverlayController(this) { render(sm.mute(System.currentTimeMillis())) }
         val settings = Graph.settings(this)
         beeper = Beeper(this, { settings.beepVolume }, { settings.beepStream }, { settings.duckMusic })
+        voice = DoorVoice(this) { settings.beepStream }
         registerReceiver(wakeReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -110,11 +114,16 @@ class DoorAlertService : Service() {
             overlay.show(doors, muted = !test && !out.beep, moving = out.moving, test = test)
             val beepOn = test || out.beep
             beeper.setAlerting(beepOn)
-            if (beepOn && now - lastBeep >= out.beepIntervalMs) {
+            // Giọng nói tiếng Việt: nói khi có cửa mới mở, nhắc lại 20 s/lần; không bíp đè lúc đang nói.
+            if (Graph.settings(this).voiceAlert) {
+                speech.next(doors, beepOn, out.moving, now)?.let { voice.speak(it) }
+            }
+            if (beepOn && !voice.isSpeaking && now - lastBeep >= out.beepIntervalMs) {
                 beeper.beep()?.let { Log.w(TAG, "Không bíp được: $it") }
                 lastBeep = now
             }
         } else {
+            speech.next(emptySet(), false, false, now)
             beeper.setAlerting(false)
             overlay.hide()
         }
@@ -133,6 +142,7 @@ class DoorAlertService : Service() {
         Graph.source(this).stopListening(listening)
         overlay.hide()
         beeper.release()
+        voice.release()
         super.onDestroy()
     }
 

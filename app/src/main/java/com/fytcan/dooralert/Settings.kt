@@ -26,6 +26,11 @@ class Settings(context: Context) {
         get() = com.fytcan.dooralert.alert.BeepStream.parse(sp.getString(K_STREAM, null))
         set(v) { sp.edit().putString(K_STREAM, v.name).apply() }
 
+    /** Đọc cảnh báo cửa bằng giọng tiếng Việt (vẫn bíp kèm). */
+    var voiceAlert: Boolean
+        get() = sp.getBoolean(K_VOICE, true)
+        set(v) { sp.edit().putBoolean(K_VOICE, v).apply() }
+
     /** Nhỏ nhạc/radio Android khi đang bíp (audio focus tạm thời). */
     var duckMusic: Boolean
         get() = sp.getBoolean(K_DUCK, true)
@@ -83,6 +88,7 @@ class Settings(context: Context) {
         const val K_VOL = "beep_volume"
         const val K_PANEL = "signal_panel"
         const val K_STREAM = "beep_stream"
+        const val K_VOICE = "voice_alert"
         const val K_OBD_ADDR = "obd_address"
         const val K_OBD_NAME = "obd_name"
         const val K_OBD_BLE = "obd_ble"

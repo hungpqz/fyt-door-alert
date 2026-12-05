@@ -70,6 +70,13 @@ báo vẽ chữ số, vd 12.5) và/hoặc "Chữ điện áp đè lên thanh tr�
 < 11,8 V, vàng < 12,2 V, xanh khi máy nổ). App thường không thêm được biểu tượng hệ thống như
 wifi, nên đây là hai cách thay thế.
 
+## Đọc cảnh báo bằng giọng tiếng Việt (0.6.1)
+
+Trang chủ → Cảnh báo → "Đọc cảnh báo bằng giọng tiếng Việt": nói "Cửa tài đang mở", "Cửa tài và
+cốp đang mở"… khi có cửa mới mở, nhắc lại 20 giây/lần, vẫn bíp kèm. Dùng bộ đọc TTS của Android
+trên cùng luồng âm với tiếng bíp. Thiếu giọng Việt thì bấm "Cài giọng tiếng Việt" (Google TTS →
+tải tiếng Việt).
+
 ## Âm báo không kêu?
 
 Từ 0.3.1 tiếng bíp phát bằng AudioTrack trên luồng chọn được (Trang chủ → Cảnh báo). Mặc định là

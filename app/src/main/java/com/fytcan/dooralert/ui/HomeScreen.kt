@@ -11,6 +11,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import com.fytcan.core.DoorSpeech
+import com.fytcan.dooralert.alert.DoorVoice
 import com.fytcan.dooralert.update.Updater
 import androidx.compose.ui.graphics.Color
 import com.fytcan.dooralert.alert.Autostart
@@ -148,6 +150,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
         Slider(value = vol, onValueChange = { vol = it }, valueRange = 0f..100f,
             onValueChangeFinished = { settings.beepVolume = vol.toInt() })
         BeepSettings()
+        VoiceSettings()
         Button(onClick = { DoorAlertService.test(ctx) }, Modifier.fillMaxWidth()) { Text("Thử cảnh báo (6 giây)") }
 
         SectionTitle("Hiển thị thử & ghi log")
@@ -305,5 +308,30 @@ private fun UpdateCard() {
     }
     if (st !is Updater.State.Downloading && st !is Updater.State.Checking) {
         OutlinedButton(onClick = { Updater.check(ctx) }, Modifier.fillMaxWidth()) { Text("Kiểm bản mới") }
+    }
+}
+
+/** Đọc cảnh báo cửa bằng giọng tiếng Việt: bật/tắt, trạng thái giọng, thử, cài giọng. */
+@Composable
+private fun VoiceSettings() {
+    val ctx = LocalContext.current
+    val settings = Graph.settings(ctx)
+    var on by remember { mutableStateOf(settings.voiceAlert) }
+    val voice = remember { DoorVoice(ctx) { settings.beepStream } }
+    DisposableEffect(Unit) { onDispose { voice.release() } }
+    val status by DoorVoice.status.collectAsState()
+    val hasVi by DoorVoice.hasVietnamese.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = on, onCheckedChange = { on = it; settings.voiceAlert = it })
+        Spacer(Modifier.width(8.dp))
+        Text("Đọc cảnh báo bằng giọng tiếng Việt (vd \"Cửa tài đang mở\")")
+    }
+    Text("Giọng nói: $status", color = if (hasVi) Color(0xFF2E7D32) else Color(0xFFC62828))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { voice.speak(DoorSpeech.phrase(setOf(Door.FRONT_LEFT, Door.TRUNK))) }) { Text("🗣 Thử giọng") }
+        if (!hasVi) OutlinedButton(onClick = {
+            runCatching { ctx.startActivity(DoorVoice.installVoiceIntent()) }
+                .onFailure { runCatching { ctx.startActivity(DoorVoice.ttsSettingsIntent()) } }
+        }) { Text("Cài giọng tiếng Việt") }
     }
 }
