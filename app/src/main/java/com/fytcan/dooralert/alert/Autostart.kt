@@ -70,6 +70,7 @@ object Autostart {
 class WatchdogJob : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         if (!DoorAlertService.running.value) Autostart.ensure(this, "canh chừng")
+        com.fytcan.dooralert.update.Updater.checkInBackground(this)
         return false
     }
 

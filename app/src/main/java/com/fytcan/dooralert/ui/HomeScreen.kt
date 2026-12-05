@@ -11,6 +11,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import com.fytcan.dooralert.update.Updater
+import androidx.compose.ui.graphics.Color
 import com.fytcan.dooralert.alert.Autostart
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.font.FontFamily
@@ -129,6 +131,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
                 "Lấy từ app gốc FYT cho Raise Fiesta, chưa kiểm trên xe bạn. Vào \"Cửa & hiệu chỉnh\", mở từng cửa xem có đổi sang MỞ không.")
         }
 
+        UpdateCard()
         AutostartCard()
 
         SectionTitle("Cảnh báo")
@@ -277,4 +280,29 @@ private fun AutostartCard() {
     Text("Nhật ký khởi động (mới nhất trước):", fontWeight = FontWeight.Bold)
     Text(if (lines.isEmpty()) "(chưa có)" else lines.joinToString("\n"), fontFamily = FontFamily.Monospace,
         style = MaterialTheme.typography.bodySmall)
+}
+
+/** Tự cập nhật: kiểm khi mở app, tải và mở trình cài (bấm "Cập nhật" một lần). */
+@Composable
+private fun UpdateCard() {
+    val ctx = LocalContext.current
+    val st by Updater.state.collectAsState()
+    LaunchedEffect(Unit) { if (st is Updater.State.Idle) Updater.check(ctx) }
+    SectionTitle("Cập nhật")
+    Text("Đang dùng bản ${Updater.currentName(ctx)}")
+    when (val s = st) {
+        is Updater.State.Available -> {
+            InfoCard("Có bản mới ${s.info.versionName}", s.info.notes.ifBlank { "Bấm Cập nhật để tải và cài." }, Color(0xFFE8F5E9))
+            Button(onClick = { Updater.install(ctx, s.info) }, Modifier.fillMaxWidth()) { Text("⬇ Cập nhật ngay") }
+        }
+        is Updater.State.Downloading -> Text("Đang tải ${s.percent}%…")
+        Updater.State.WaitingUser -> Text("Bấm \"Cập nhật\" / \"Cài đặt\" trên màn hình của Android để hoàn tất.")
+        Updater.State.Checking -> Text("Đang kiểm bản mới…")
+        is Updater.State.UpToDate -> Text("Đang là bản mới nhất.")
+        is Updater.State.Error -> Text(s.message, color = Color(0xFFC62828))
+        Updater.State.Idle -> {}
+    }
+    if (st !is Updater.State.Downloading && st !is Updater.State.Checking) {
+        OutlinedButton(onClick = { Updater.check(ctx) }, Modifier.fillMaxWidth()) { Text("Kiểm bản mới") }
+    }
 }

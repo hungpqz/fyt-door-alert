@@ -25,7 +25,8 @@ jobs:
         run: ./gradlew :core:test --console=plain
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --console=plain
+        # versionCode = 1000 + số lần chạy: luôn tăng để app tự cập nhật nhận ra bản mới.
+        run: ./gradlew assembleDebug -PciBuild=${{ github.run_number }} --console=plain
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -43,3 +44,22 @@ jobs:
             --prerelease \
             --title "DoorAlert debug (bản mới nhất)" \
             --notes "Tự build từ commit ${GITHUB_SHA::7}. Cài: adb install -r DoorAlert-debug.apk"
+
+      - name: Publish to public releases repo (for in-app auto update)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Chưa có secret RELEASES_TOKEN: bỏ qua đăng bản công khai."
+            exit 0
+          fi
+          CODE=$((1000 + ${{ github.run_number }}))
+          NAME=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -1 | cut -d'"' -f2)-b${{ github.run_number }}
+          MSG=$(git log -1 --pretty=%s | sed 's/"/\\"/g')
+          printf '{"versionCode": %s, "versionName": "%s", "notes": "%s", "apk": "DoorAlert-debug.apk"}\n' "$CODE" "$NAME" "$MSG" > version.json
+          cat version.json
+          R=hungpqz/fyt-door-alert-releases
+          gh release delete latest -R $R --yes --cleanup-tag || true
+          gh release create latest DoorAlert-debug.apk version.json -R $R \
+            --title "DoorAlert $NAME" \
+            --notes "$MSG"

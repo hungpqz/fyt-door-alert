@@ -90,6 +90,14 @@ Số thứ tự các hàm khớp giữa ba nguồn độc lập (FYTCanbusMonito
 xem `SyuIpcSpec.kt`. Muốn chắc tuyệt đối, đối chiếu theo [docs/device/README.md](docs/device/README.md).
 Có thể tắt kết nối thật ở trang chính (mục Nâng cao: phát lại log).
 
+## Tự cập nhật (0.5.0)
+
+Mỗi lần push main, CI đăng APK + `version.json` lên repo công khai
+`hungpqz/fyt-door-alert-releases` (release "latest"), dùng secret `RELEASES_TOKEN` (token
+fine-grained chỉ có Contents: Read and write trên repo đó). App kiểm khi mở và 6 giờ/lần, có bản
+mới thì báo; bấm "Cập nhật ngay" → app tải, kiểm đúng gói, mở trình cài Android (bấm Cập nhật một
+lần; lần đầu phải cho phép DoorAlert cài app). versionCode = 1000 + số lần chạy CI.
+
 ## Giữ app sống khi xe tắt máy (0.4.2)
 
 App tự bật lại (không cần root) khi:

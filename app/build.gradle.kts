@@ -12,8 +12,14 @@ android {
         applicationId = "com.fytcan.dooralert"
         minSdk = 29          // Android 10 (FYT UIS7862). Kiểm: adb shell getprop ro.build.version.sdk
         targetSdk = 34
-        versionCode = 7
-        versionName = "0.4.2"
+        // CI truyền -PciBuild=<số lần chạy> để versionCode luôn tăng (cần cho tự cập nhật).
+        val ciBuild = (project.findProperty("ciBuild") as String?)?.toIntOrNull()
+        versionCode = if (ciBuild != null) 1000 + ciBuild else 8
+        versionName = "0.5.0" + (ciBuild?.let { "-b$it" } ?: "")
+        // Nơi app tìm bản mới: thư mục release công khai chứa version.json + DoorAlert-debug.apk.
+        val updateBase = (project.findProperty("updateBase") as String?)
+            ?: "https://github.com/hungpqz/fyt-door-alert-releases/releases/download/latest/"
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     // Khóa debug cố định trong repo: APK build trên máy bạn và trên GitHub Actions cùng chữ ký,
