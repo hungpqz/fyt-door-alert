@@ -1,0 +1,220 @@
+package com.fytcan.dooralert.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.fytcan.core.assistant.CustomCommand
+import com.fytcan.core.assistant.SavedPlace
+import com.fytcan.core.assistant.XiaozhiOta
+import com.fytcan.dooralert.assistant.Assistant
+import com.fytcan.dooralert.assistant.AssistantPrefs
+import com.fytcan.dooralert.assistant.AssistantService
+import com.fytcan.dooralert.assistant.AsstState
+
+@Composable
+fun AssistantScreen(go: (Screen) -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = AssistantPrefs.get(ctx)
+    val session = Assistant.session(ctx)
+    val state by session.state.collectAsState()
+    val lines by session.lines.collectAsState()
+    val places by prefs.places.collectAsState()
+    val custom by prefs.custom.collectAsState()
+    val floating by prefs.floatingButton.collectAsState()
+
+    var micOk by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micOk = it }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        InfoCard(
+            "Trợ lý giọng nói Xiaozhi",
+            "Nói chuyện với AI qua máy chủ xiaozhi.me (miễn phí cho cá nhân, không cần khóa API). " +
+                "Thử: \"mở bài Lạc trôi\", \"chỉ đường về nhà\", \"chỉ đường đến Hồ Gươm\", \"to lên chút\", " +
+                "\"mở YouTube xem tin tức\", \"xe có cửa nào mở không\", hoặc hỏi gì cũng được.",
+            Color(0xFFE3F2FD),
+        )
+
+        SectionTitle("Trạng thái")
+        val (txt, color) = when (val s = state) {
+            AsstState.Idle -> "Sẵn sàng" to Color(0xFF607D8B)
+            AsstState.Connecting -> "Đang kết nối…" to Color(0xFF546E7A)
+            is AsstState.NeedActivation -> "Chờ kích hoạt" to Color(0xFFF57C00)
+            AsstState.Listening -> "Đang nghe" to Color(0xFFD32F2F)
+            AsstState.Thinking -> "Đang nghĩ" to Color(0xFF1976D2)
+            AsstState.Speaking -> "Đang trả lời" to Color(0xFF388E3C)
+            is AsstState.Error -> "Lỗi: ${s.message}" to Color(0xFF6D4C41)
+        }
+        Pill(txt, color)
+        (state as? AsstState.NeedActivation)?.let { a ->
+            InfoCard(
+                "Mã kích hoạt: ${a.code}",
+                "1. Vào xiaozhi.me trên điện thoại, đăng nhập.\n2. Bảng điều khiển → Thêm thiết bị → nhập ${a.code}.\n" +
+                    "3. App tự nhận khi xong (chờ tối đa 5 phút). Ở đó cũng chỉnh được giọng đọc, ngôn ngữ (chọn tiếng Việt), vai trò của trợ lý.",
+            )
+        }
+        Spacer(Modifier.padding(4.dp))
+        Button(
+            onClick = { if (!micOk) askMic.launch(Manifest.permission.RECORD_AUDIO) else AssistantService.talk(ctx) },
+            Modifier.fillMaxWidth(),
+        ) {
+            Text(when {
+                !micOk -> "Cấp quyền Micro"
+                state == AsstState.Idle || state is AsstState.Error -> "🎤  Bấm để nói"
+                state == AsstState.Speaking -> "Nói chen"
+                else -> "Dừng"
+            }, fontSize = 20.sp)
+        }
+        if (lines.isNotEmpty()) {
+            Column(Modifier.padding(top = 8.dp)) {
+                lines.takeLast(8).forEach { l ->
+                    Text((if (l.fromUser) "Anh: " else "Xiaozhi: ") + l.text,
+                        fontWeight = if (l.fromUser) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.padding(vertical = 2.dp))
+                }
+            }
+        }
+
+        SectionTitle("Cách gọi trợ lý")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Nút micro nổi trên mọi màn", Modifier.weight(1f))
+            Switch(checked = floating, onCheckedChange = {
+                prefs.setFloating(it)
+                if (it) {
+                    if (!Settings.canDrawOverlays(ctx)) ctx.startActivity(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    AssistantService.ensure(ctx)
+                }
+            })
+        }
+        Text("• Biểu tượng \"Xiaozhi\" trong danh sách app: kéo ra màn chính, bấm là nói ngay.")
+        Text("• Phím giọng nói trên vô lăng: vào Gán phím xe, chọn \"Trợ lý Xiaozhi\".")
+        OutlinedButton(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím vô lăng") }
+        var cont by remember { mutableStateOf(prefs.continueConversation) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Trả lời xong thì nghe tiếp (hội thoại liên tục)", Modifier.weight(1f))
+            Switch(checked = cont, onCheckedChange = { cont = it; prefs.continueConversation = it })
+        }
+
+        SectionTitle("Địa chỉ đã lưu")
+        SavedPlace.entries.forEach { p ->
+            var v by remember(places) { mutableStateOf(places[p].orEmpty()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(v, { v = it }, label = { Text(p.labelVi) }, singleLine = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { prefs.setPlace(p, v) }, enabled = v.trim() != places[p].orEmpty()) { Text("Lưu") }
+            }
+        }
+        Text("Nhập địa chỉ như gõ trên Google Maps, hoặc tọa độ \"10.77,106.70\".", color = Color.Gray)
+
+        SectionTitle("Lệnh tùy chỉnh (mở app)")
+        custom.forEachIndexed { i, c ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("\"${c.phrase}\" → ${c.appLabel}", Modifier.weight(1f))
+                TextButton(onClick = { prefs.setCustom(custom.filterIndexed { j, _ -> j != i }) }) { Text("Xóa") }
+            }
+        }
+        var phrase by remember { mutableStateOf("") }
+        var picking by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(phrase, { phrase = it }, label = { Text("Câu nói, vd: mở camera hành trình") },
+                singleLine = true, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { picking = true }, enabled = phrase.isNotBlank()) { Text("Chọn app") }
+        }
+        if (picking) AppPickerDialog(onDismiss = { picking = false }) { pkg, label ->
+            prefs.setCustom(custom + CustomCommand(phrase.trim(), pkg, label))
+            phrase = ""; picking = false
+        }
+
+        SectionTitle("Điều hòa")
+        Text("Chưa chỉnh được bằng giọng nói. Cần một lần ghi log theo checklist (có 3 bước điều hòa) để tìm mã; " +
+            "sau đó sẽ có công tắc riêng, mặc định tắt.", color = Color.Gray)
+
+        SectionTitle("Nâng cao")
+        var ota by remember { mutableStateOf(prefs.otaUrl) }
+        OutlinedTextField(ota, { ota = it }, label = { Text("Địa chỉ OTA máy chủ") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { prefs.otaUrl = ota }, enabled = ota != prefs.otaUrl) { Text("Lưu") }
+            OutlinedButton(onClick = { ota = XiaozhiOta.DEFAULT_URL; prefs.otaUrl = ota }) { Text("Về xiaozhi.me") }
+        }
+        Text("Mã thiết bị: ${prefs.mac}", color = Color.Gray)
+        var confirmReset by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { confirmReset = true }) { Text("Tạo thiết bị mới (gắn lại tài khoản)") }
+        if (confirmReset) AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Tạo thiết bị mới?") },
+            text = { Text("App sẽ có mã thiết bị mới và phải nhập lại mã kích hoạt trên xiaozhi.me.") },
+            confirmButton = { Button(onClick = { session.stop(); prefs.resetIdentity(); confirmReset = false }) { Text("Tạo mới") } },
+            dismissButton = { OutlinedButton(onClick = { confirmReset = false }) { Text("Hủy") } },
+        )
+        Spacer(Modifier.padding(24.dp))
+    }
+}
+
+@Composable
+private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
+    val ctx = LocalContext.current
+    val apps = remember {
+        val pm = ctx.packageManager
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .distinctBy { it.first }.sortedBy { it.second.lowercase() }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Mở app nào?") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(apps) { (pkg, label) ->
+                    Text(label, Modifier.fillMaxWidth().clickable { onPick(pkg, label) }.padding(vertical = 10.dp), fontSize = 18.sp)
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Hủy") } },
+    )
+}

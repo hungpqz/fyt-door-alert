@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Trợ lý Xiaozhi: thu giọng nói trong dịch vụ nền, chỉnh âm lượng -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Cho module chẩn đoán (GĐ3) -->
@@ -26,6 +29,25 @@
     <queries>
         <package android:name="com.syu.ms" />
         <package android:name="com.syu.canbus" />
+        <!-- Trợ lý Xiaozhi: mở nhạc, bản đồ, YouTube -->
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.apps.maps" />
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
         <!-- Danh sách app để gán phím "Mở app…" -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -62,6 +84,31 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Car door-open alert overlay for head unit" />
         </service>
+
+        <!-- Biểu tượng "Xiaozhi" riêng: bấm là nói. Cũng có thể chọn làm trợ lý giọng nói của máy. -->
+        <activity
+            android:name=".assistant.TalkActivity"
+            android:exported="true"
+            android:label="Xiaozhi"
+            android:icon="@android:drawable/ic_btn_speak_now"
+            android:taskAffinity=".talk"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".assistant.AssistantService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name=".alert.MonitorService"

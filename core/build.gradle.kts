@@ -17,6 +17,9 @@ kotlin {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
+    // Trợ lý Xiaozhi: JSON (chỉ dùng API JsonElement, không cần plugin) + Opus thuần Java (Concentus, MIT).
+    api(libs.kotlinx.serialization.json)
+    api(libs.concentus)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

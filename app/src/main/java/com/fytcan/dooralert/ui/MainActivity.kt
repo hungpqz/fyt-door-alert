@@ -30,6 +30,7 @@ enum class Screen(val title: String) {
     Log("Ghi log theo checklist"),
     KeyMap("Gán phím xe"),
     Obd("OBD2 (ELM327)"),
+    Assistant("Trợ lý giọng nói Xiaozhi"),
     Diagnostics("Chẩn đoán phần cứng"),
     Touch("Kiểm cảm ứng"),
     Display("Kiểm màn hình"),
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Log -> LogScreen()
                             Screen.KeyMap -> KeyMapScreen()
                             Screen.Obd -> ObdScreen()
+                            Screen.Assistant -> AssistantScreen { screen = it }
                             Screen.Diagnostics -> DiagnosticsScreen { screen = it }
                             Screen.Touch -> TouchTestScreen(onDone = back)
                             Screen.Display -> DisplayTestScreen(onDone = back)

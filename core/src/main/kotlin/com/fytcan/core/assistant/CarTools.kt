@@ -1,0 +1,148 @@
+package com.fytcan.core.assistant
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** Lệnh mà AI (máy chủ Xiaozhi) yêu cầu app làm trên màn. Không lệnh nào ghi xuống CAN. */
+sealed interface CarCommand {
+    data class PlaySong(val query: String) : CarCommand
+    data class Media(val action: MediaAction) : CarCommand
+    data class Navigate(val destination: String) : CarCommand
+    data class NavigateSaved(val place: SavedPlace) : CarCommand
+    data class SetVolume(val percent: Int) : CarCommand
+    data class ChangeVolume(val deltaPercent: Int) : CarCommand
+    data class OpenYoutube(val query: String?) : CarCommand
+    data class OpenApp(val name: String) : CarCommand
+    data object CarStatus : CarCommand
+    /** Điều hòa: xe chưa hỗ trợ (app chỉ đọc CAN). Vẫn khai báo để AI trả lời đúng thay vì bịa. */
+    data class Climate(val request: String) : CarCommand
+}
+
+enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS }
+
+/**
+ * Danh sách công cụ MCP mà app khai báo với máy chủ Xiaozhi (tên theo kiểu "self.*" của firmware gốc)
+ * và cách đọc tham số AI gửi về thành [CarCommand].
+ */
+object CarTools {
+    const val PLAY_SONG = "self.music.play_song"
+    const val MEDIA = "self.music.control"
+    const val NAVIGATE = "self.navigation.navigate_to"
+    const val NAVIGATE_SAVED = "self.navigation.navigate_saved_place"
+    const val SET_VOLUME = "self.audio_speaker.set_volume"
+    const val CHANGE_VOLUME = "self.audio_speaker.change_volume"
+    const val YOUTUBE = "self.youtube.open"
+    const val OPEN_APP = "self.app.open"
+    const val CAR_STATUS = "self.car.get_status"
+    const val CLIMATE = "self.car.climate"
+
+    fun list(config: AssistantConfig): JsonArray = buildJsonArray {
+        add(tool(PLAY_SONG,
+            "Play a song, artist, album or playlist on YouTube Music. Use when the user says e.g. " +
+                "'mở bài ...', 'phát nhạc ...', 'nghe bài ...', 'bật nhạc của ca sĩ ...'.",
+            props = mapOf("query" to str("Song title and/or artist, as spoken by the user")), required = listOf("query")))
+        add(tool(MEDIA,
+            "Control the music that is playing: play, pause, next track, previous track " +
+                "('dừng nhạc', 'bài tiếp', 'bài trước', 'phát tiếp').",
+            props = mapOf("action" to enumStr("play | pause | next | previous", MediaAction.entries.map { it.name.lowercase() })),
+            required = listOf("action")))
+        add(tool(NAVIGATE,
+            "Start Google Maps turn-by-turn navigation to an address or place name ('chỉ đường đến ...', 'đi đến ...'). " +
+                "Do NOT use for home, work/company or school: use $NAVIGATE_SAVED instead.",
+            props = mapOf("destination" to str("Address or place name, in Vietnamese as spoken")), required = listOf("destination")))
+        val saved = config.places.filterValues { it.isNotBlank() }.keys
+        add(tool(NAVIGATE_SAVED,
+            "Navigate to a place saved in settings: home ('về nhà'), work ('công ty', 'cơ quan') or school ('trường'). " +
+                "Saved now: " + (if (saved.isEmpty()) "none" else saved.joinToString { it.id }) + ".",
+            props = mapOf("place" to enumStr("home | work | school", SavedPlace.entries.map { it.id })), required = listOf("place")))
+        add(tool(SET_VOLUME,
+            "Set the media volume of the car head unit to an exact percentage.",
+            props = mapOf("volume" to intSchema("Volume 0-100", 0, 100)), required = listOf("volume")))
+        add(tool(CHANGE_VOLUME,
+            "Turn the media volume up or down ('to lên', 'nhỏ lại', 'tăng âm lượng'). Use +10 or -10 when no amount is given.",
+            props = mapOf("delta" to intSchema("Change in percent, -100..100", -100, 100)), required = listOf("delta")))
+        add(tool(YOUTUBE,
+            "Open YouTube to watch videos, optionally searching for something ('mở YouTube', 'xem video ...').",
+            props = mapOf("query" to str("What to search for; empty to just open YouTube"))))
+        val customText = if (config.custom.isEmpty()) "" else
+            " User-defined commands (phrase -> app): " + config.custom.joinToString("; ") { "'${it.phrase}' -> ${it.appLabel}" } + "."
+        add(tool(OPEN_APP,
+            "Open an app installed on the car screen by its name ('mở app ...', 'mở camera', 'mở radio').$customText",
+            props = mapOf("name" to str("App name or the user's phrase")), required = listOf("name")))
+        add(tool(CAR_STATUS,
+            "Read car status from the CAN box / OBD2 (read-only): open doors, battery voltage, speed, engine temperature.",
+            props = emptyMap()))
+        add(tool(CLIMATE,
+            "Air conditioner / temperature requests, including implied ones like 'hôm nay nóng quá' or 'lạnh quá'. " +
+                "Call it so the app can tell the user what is supported.",
+            props = mapOf("request" to str("What the user wants, e.g. 'giảm 2 độ', 'bật điều hòa'")), required = listOf("request")))
+    }
+
+    /** Đọc lệnh từ tools/call. Lỗi trả về câu tiếng Việt để AI đọc lại cho người dùng. */
+    fun parse(name: String, args: JsonObject?): Result<CarCommand> {
+        val a = args ?: JsonObject(emptyMap())
+        fun s(k: String) = (a[k] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+        fun n(k: String) = (a[k] as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.trim()?.removeSuffix("%")?.toDoubleOrNull() }
+        fun need(k: String) = s(k) ?: throw IllegalArgumentException("Thiếu tham số $k")
+        return runCatching {
+            when (name) {
+                PLAY_SONG -> CarCommand.PlaySong(need("query"))
+                MEDIA -> CarCommand.Media(
+                    MediaAction.entries.firstOrNull { it.name.equals(need("action"), true) }
+                        ?: throw IllegalArgumentException("Không hiểu thao tác nhạc ${s("action")}"))
+                NAVIGATE -> {
+                    val d = need("destination")
+                    // AI đôi khi gửi "nhà"/"công ty" vào đây: đổi sang địa điểm đã lưu.
+                    val saved = SavedPlace.parse(d)?.takeIf { Vn.words(d).size <= 3 }
+                    if (saved != null) CarCommand.NavigateSaved(saved) else CarCommand.Navigate(d)
+                }
+                NAVIGATE_SAVED -> CarCommand.NavigateSaved(
+                    SavedPlace.parse(need("place")) ?: throw IllegalArgumentException("Không có địa điểm đã lưu tên ${s("place")}"))
+                SET_VOLUME -> CarCommand.SetVolume((n("volume") ?: throw IllegalArgumentException("Thiếu tham số volume")).toInt().coerceIn(0, 100))
+                CHANGE_VOLUME -> CarCommand.ChangeVolume((n("delta") ?: 10.0).toInt().coerceIn(-100, 100))
+                YOUTUBE -> CarCommand.OpenYoutube(s("query"))
+                OPEN_APP -> CarCommand.OpenApp(need("name"))
+                CAR_STATUS -> CarCommand.CarStatus
+                CLIMATE -> CarCommand.Climate(s("request") ?: "")
+                else -> throw NoSuchElementException("Không có công cụ $name")
+            }
+        }
+    }
+
+    private fun tool(name: String, desc: String, props: Map<String, JsonElement>, required: List<String> = emptyList()) =
+        buildJsonObject {
+            put("name", name)
+            put("description", desc)
+            putJsonObject("inputSchema") {
+                put("type", "object")
+                putJsonObject("properties") { props.forEach { (k, v) -> put(k, v) } }
+                if (required.isNotEmpty()) putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
+            }
+        }
+
+    private fun str(desc: String) = buildJsonObject { put("type", "string"); put("description", desc) }
+    private fun enumStr(desc: String, values: List<String>) = buildJsonObject {
+        put("type", "string"); put("description", desc)
+        putJsonArray("enum") { values.forEach { add(JsonPrimitive(it)) } }
+    }
+    private fun intSchema(desc: String, min: Int, max: Int) = buildJsonObject {
+        put("type", "integer"); put("description", desc); put("minimum", min); put("maximum", max)
+    }
+}
+
+/** Sau lệnh mở app/nhạc/bản đồ thì kết thúc hội thoại để không giành loa và màn với app vừa mở. */
+fun CarCommand.endsConversation(): Boolean = when (this) {
+    is CarCommand.PlaySong, is CarCommand.Navigate, is CarCommand.NavigateSaved,
+    is CarCommand.OpenYoutube, is CarCommand.OpenApp -> true
+    is CarCommand.Media -> action == MediaAction.PLAY || action == MediaAction.NEXT || action == MediaAction.PREVIOUS
+    else -> false
+}

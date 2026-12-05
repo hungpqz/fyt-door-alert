@@ -38,6 +38,7 @@ object KeyActionRunner {
                 }
                 KeyAction.VOICE_ASSIST -> ctx.startActivity(Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 KeyAction.MUTE_DOOR_ALERT -> DoorAlertService.mute(ctx)
+                KeyAction.XIAOZHI -> com.fytcan.dooralert.assistant.AssistantService.talk(ctx)
                 KeyAction.TOGGLE_PANEL -> {
                     val s = Graph.settings(ctx)
                     s.setPanelEnabled(!s.panelEnabled.value)

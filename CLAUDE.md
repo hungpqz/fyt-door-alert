@@ -17,6 +17,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - FYTCanbusMonitor (không giấy phép) và FYT-Launcher-Mod chỉ dùng làm nguồn thông tin, KHÔNG chép mã.
 - OBD2 (ELM327 Bluetooth, module obd/) là đường riêng, không qua com.syu.ms: chỉ gửi lệnh AT của
   bộ ELM và yêu cầu ĐỌC mode 01 (và sau này 03 đọc lỗi). Xóa lỗi (mode 04) chỉ khi người dùng bấm, có xác nhận.
+- Trợ lý Xiaozhi (app/.../assistant, core/.../assistant) chỉ dùng intent Android + mạng, không chạm CAN.
+  Ngoại lệ người dùng đã duyệt (2026-12-05): RIÊNG lệnh điều hòa (tăng/giảm nhiệt độ, bật/tắt AC) được ghi
+  xuống hộp CAN, sau công tắc mặc định TẮT, và chỉ làm sau khi log checklist xác định được mã AC. Chưa làm.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
@@ -30,7 +33,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
-               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser)
+               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser),
+               assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
+               AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
 - app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
                      SyuBridge (kiểm an toàn, bind, linkToDeath, bind lại, đếm tham chiếu mã), FakeSyuSource
@@ -40,6 +45,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5, note giải mã), LiveBoard, LogSession (ghi theo checklist), LiveValues, Labels (labels.json), Exporter (zip → Download)
 - app/ .../keys/     KeyMapRepository (keymap.json), KeyActionRunner (chạy chức năng phía Android)
 - app/ .../obd/      ObdManager (ELM327, tự nối lại), ElmLink (SPP/BLE), ObdScanner (tìm + ghép đôi), ObdWidget
+- app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
+                     Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
+                     (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens

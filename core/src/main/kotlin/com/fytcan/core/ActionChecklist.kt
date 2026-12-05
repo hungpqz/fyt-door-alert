@@ -27,6 +27,10 @@ object ActionChecklist {
         ActionStep("Xoay vô lăng", "Xoay hết bên trái, rồi hết bên phải, rồi về giữa."),
         ActionStep("Số lùi", "Đạp phanh, vào số lùi 5 giây, về N/P."),
         ActionStep("Chạy chậm", "CHỈ khi an toàn và có người khác bấm: chạy 0 → 20 → 0 km/h.", caution = true),
+        // Điều hòa: chỉ để xem hộp Raise có gửi dữ liệu AC lên màn không (app vẫn chỉ đọc).
+        ActionStep("Điều hòa: bật/tắt", "Máy đang nổ: tắt AC 5 giây, bật lại. Mỗi lần đợi 3 giây."),
+        ActionStep("Điều hòa: nhiệt độ", "Bấm tăng nhiệt độ 3 nấc, rồi giảm 3 nấc, mỗi nấc cách 2 giây. Ghi lại số độ hiện trên bảng AC."),
+        ActionStep("Điều hòa: quạt", "Tăng quạt 2 nấc rồi giảm 2 nấc, mỗi nấc cách 2 giây."),
         ActionStep("Tắt máy", "Tắt máy, để ACC 10 giây."),
     )
 }

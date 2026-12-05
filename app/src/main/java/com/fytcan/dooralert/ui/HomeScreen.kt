@@ -164,6 +164,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Text("Bảng tín hiệu nổi: điện áp, số lùi, đèn, tốc độ, vòng tua, cửa, phím vô lăng")
         }
         VoltageSettings()
+        Button(onClick = { go(Screen.Assistant) }, Modifier.fillMaxWidth()) { Text("🎤 Trợ lý giọng nói Xiaozhi") }
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
         Button(onClick = { go(Screen.Obd) }, Modifier.fillMaxWidth()) { Text("OBD2: thông số động cơ + widget màn hình chính") }
         Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }

@@ -36,6 +36,10 @@ object Autostart {
         if (s.wantsMonitor || Graph.keys(c).map.value.isNotEmpty() || com.fytcan.dooralert.obd.ObdWidget.hasWidgets(c)) {
             MonitorService.start(c)
         }
+        // Nút micro nổi của trợ lý Xiaozhi.
+        if (com.fytcan.dooralert.assistant.AssistantPrefs.get(c).floatingButton.value) {
+            com.fytcan.dooralert.assistant.AssistantService.ensure(c)
+        }
         scheduleWatchdog(c)
     }
 

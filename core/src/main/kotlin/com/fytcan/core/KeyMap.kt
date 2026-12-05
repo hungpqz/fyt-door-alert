@@ -13,6 +13,7 @@ enum class KeyAction(val labelVi: String, val repeatOnHold: Boolean = false, val
     VOICE_ASSIST("Trợ lý giọng nói"),
     MUTE_DOOR_ALERT("Tắt tiếng cảnh báo cửa 60 giây"),
     TOGGLE_PANEL("Bật/tắt bảng tín hiệu nổi"),
+    XIAOZHI("Trợ lý Xiaozhi: nói / dừng"),
 }
 
 /** Một phím đã gán. arg = tên gói app với OPEN_APP. */
