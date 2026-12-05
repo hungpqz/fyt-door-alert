@@ -37,6 +37,10 @@ class LiveBoard(source: CanSource, profile: StateFlow<DoorProfile>, labels: Labe
         board.voltage()?.let { it to (board.engineOn() == true) }
     }
 
+    /** Tốc độ (km/h) và số lùi theo CAN, cho màn dashboard. */
+    fun speed(): Double? = synchronized(board) { board.speed() }
+    fun reverse(): Boolean? = synchronized(board) { board.reverse() }
+
     val eventCount: Long get() = synchronized(board) { board.eventCount }
 
     fun close() = scope.cancel()

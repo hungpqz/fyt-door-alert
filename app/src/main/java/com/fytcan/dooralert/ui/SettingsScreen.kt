@@ -61,7 +61,7 @@ import com.fytcan.dooralert.bridge.SyuBridge
 import kotlinx.coroutines.delay
 
 @Composable
-fun HomeScreen(go: (Screen) -> Unit) {
+fun SettingsScreen(go: (Screen) -> Unit) {
     val ctx = LocalContext.current
     val settings = Graph.settings(ctx)
     val source = Graph.source(ctx)
@@ -153,7 +153,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
         VoiceSettings()
         Button(onClick = { DoorAlertService.test(ctx) }, Modifier.fillMaxWidth()) { Text("Thử cảnh báo (6 giây)") }
 
-        SectionTitle("Hiển thị thử & ghi log")
+        SectionTitle("Hiển thị")
         val panelOn by settings.panelEnabled.collectAsState()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = panelOn, onCheckedChange = {
@@ -164,15 +164,17 @@ fun HomeScreen(go: (Screen) -> Unit) {
             Text("Bảng tín hiệu nổi: điện áp, số lùi, đèn, tốc độ, vòng tua, cửa, phím vô lăng")
         }
         VoltageSettings()
-        Button(onClick = { go(Screen.Assistant) }, Modifier.fillMaxWidth()) { Text("🎤 Trợ lý giọng nói Xiaozhi") }
-        Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
+
+        SectionTitle("Kết nối & phím")
         Button(onClick = { go(Screen.Obd) }, Modifier.fillMaxWidth()) { Text("OBD2: thông số động cơ + widget màn hình chính") }
+        Button(onClick = { go(Screen.Assistant) }, Modifier.fillMaxWidth()) { Text("🎤 Trợ lý giọng nói Xiaozhi") }
         Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }
 
-        SectionTitle("Công cụ")
-        Button(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }
-        OutlinedButton(onClick = { go(Screen.Wizard) }, Modifier.fillMaxWidth()) { Text("Wizard dò cửa 3/3 (khi mặc định sai)") }
+        SectionTitle("Ghi log, debug & hiệu chỉnh")
+        Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
         OutlinedButton(onClick = { go(Screen.Debug) }, Modifier.fillMaxWidth()) { Text("Debug CAN: xem mọi mã") }
+        OutlinedButton(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }
+        OutlinedButton(onClick = { go(Screen.Wizard) }, Modifier.fillMaxWidth()) { Text("Wizard dò cửa 3/3 (khi mặc định sai)") }
         OutlinedButton(onClick = { go(Screen.Diagnostics) }, Modifier.fillMaxWidth()) { Text("Chẩn đoán phần cứng") }
 
         SectionTitle("Nâng cao")

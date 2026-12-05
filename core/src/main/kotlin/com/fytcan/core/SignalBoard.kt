@@ -120,6 +120,18 @@ class SignalBoard(
         return last[v.key]?.let { v.read(it) }
     }
 
+    /** Tốc độ theo CAN (km/h), null nếu không có mã hoặc chưa có dữ liệu. */
+    fun speed(): Double? {
+        val v = profile.speed ?: return null
+        return last[v.key]?.let { v.read(it) }
+    }
+
+    /** Đang vào số lùi theo CAN, null nếu không có mã hoặc chưa có dữ liệu. */
+    fun reverse(): Boolean? {
+        val r = profile.reverse ?: return null
+        return last[r.key]?.let { r.isOpen(it) }
+    }
+
     /** null nếu không có mã điện áp hoặc chưa có dữ liệu. */
     fun engineOn(): Boolean? {
         val v = profile.voltage ?: return null

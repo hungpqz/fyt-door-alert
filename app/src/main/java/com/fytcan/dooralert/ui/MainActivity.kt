@@ -24,6 +24,7 @@ import com.fytcan.dooralert.alert.Autostart
 
 enum class Screen(val title: String) {
     Home("DoorAlert"),
+    Settings("Cài đặt"),
     Doors("Cửa & hiệu chỉnh"),
     Wizard("Wizard dò cửa 3/3"),
     Debug("Debug CAN"),
@@ -50,11 +51,12 @@ class MainActivity : ComponentActivity() {
                 val back: () -> Unit = {
                     screen = when (screen) {
                         Screen.Touch, Screen.Display, Screen.Keys -> Screen.Diagnostics
-                        else -> Screen.Home
+                        Screen.Settings, Screen.Home -> Screen.Home
+                        else -> Screen.Settings
                     }
                 }
                 BackHandler(enabled = screen != Screen.Home) { back() }
-                val fullScreen = screen == Screen.Touch || screen == Screen.Display
+                val fullScreen = screen == Screen.Touch || screen == Screen.Display || screen == Screen.Home
                 Scaffold(
                     topBar = {
                         if (!fullScreen) TopAppBar(
@@ -67,7 +69,8 @@ class MainActivity : ComponentActivity() {
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         when (screen) {
-                            Screen.Home -> HomeScreen { screen = it }
+                            Screen.Home -> DashboardScreen { screen = it }
+                            Screen.Settings -> SettingsScreen { screen = it }
                             Screen.Doors -> DoorsScreen()
                             Screen.Wizard -> WizardScreen(onDone = { screen = Screen.Doors })
                             Screen.Debug -> DebugScreen()
