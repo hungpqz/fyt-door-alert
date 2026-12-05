@@ -28,8 +28,17 @@ class VnTest {
         assertEquals(SavedPlace.HOME, SavedPlace.parse("nhà"))
         assertEquals(SavedPlace.WORK, SavedPlace.parse("Công ty"))
         assertEquals(SavedPlace.WORK, SavedPlace.parse("work"))
+        assertEquals(SavedPlace.WORK, SavedPlace.parse("cơ quan"))
         assertEquals(SavedPlace.SCHOOL, SavedPlace.parse("trường học"))
         assertNull(SavedPlace.parse("Hồ Gươm"))
+    }
+
+    @Test fun navTargetPrefersManualThenMaps() {
+        assertEquals("Home", SavedPlace.HOME.navTarget(""))
+        assertEquals("Work", SavedPlace.WORK.navTarget(null))
+        assertEquals("12 Lê Lợi", SavedPlace.HOME.navTarget(" 12 Lê Lợi "))
+        assertNull(SavedPlace.SCHOOL.navTarget(""))
+        assertEquals("THPT Lê Quý Đôn", SavedPlace.SCHOOL.navTarget("THPT Lê Quý Đôn"))
     }
 }
 
@@ -73,7 +82,7 @@ class CarToolsTest {
         val open = tools.first { it.jsonObject["name"]!!.jsonPrimitive.content == CarTools.OPEN_APP }
         assertTrue(open.jsonObject["description"]!!.jsonPrimitive.content.contains("'mở camera' -> Cam"))
         val saved = tools.first { it.jsonObject["name"]!!.jsonPrimitive.content == CarTools.NAVIGATE_SAVED }
-        assertTrue(saved.jsonObject["description"]!!.jsonPrimitive.content.contains("Saved now: home"))
+        assertTrue(saved.jsonObject["description"]!!.jsonPrimitive.content.contains("Available now: home, work"))
         // Firmware gốc giới hạn 8000 byte cho một trang tools/list.
         assertTrue(tools.toString().length < 8000)
     }

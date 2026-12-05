@@ -1,11 +1,19 @@
 package com.fytcan.core.assistant
 
 /** Địa điểm đã lưu trong cài đặt, gọi bằng "chỉ đường về nhà / đến công ty / đến trường". */
-enum class SavedPlace(val id: String, val labelVi: String) {
-    HOME("home", "Nhà"),
-    WORK("work", "Công ty"),
-    SCHOOL("school", "Trường"),
+enum class SavedPlace(val id: String, val labelVi: String, val mapsLabel: String?) {
+    // Google Maps hiểu "Home"/"Work" trong google.navigation:q= là Nhà riêng/Cơ quan đã lưu trong tài khoản.
+    HOME("home", "Nhà", "Home"),
+    WORK("work", "Công ty", "Work"),
+    // Maps không có nhãn chuẩn cho trường: tìm theo tên nhãn tự đặt "Trường" (có thể không ra).
+    SCHOOL("school", "Trường", null),
     ;
+
+    /**
+     * Đích chỉ đường: địa chỉ nhập tay trong app (nếu có) thắng, không thì dùng nhãn đã lưu trong Google Maps.
+     * null = không có cách nào.
+     */
+    fun navTarget(manual: String?): String? = manual?.trim()?.takeIf { it.isNotEmpty() } ?: mapsLabel
 
     companion object {
         fun parse(s: String?): SavedPlace? {
@@ -13,7 +21,7 @@ enum class SavedPlace(val id: String, val labelVi: String) {
             return entries.firstOrNull { it.id == f || Vn.fold(it.labelVi) == f }
                 ?: when {
                     f.contains("nha") || f.contains("home") -> HOME
-                    f.contains("cong ty") || f.contains("cty") || f.contains("work") || f.contains("office") || f.contains("van phong") -> WORK
+                    f.contains("cong ty") || f.contains("cty") || f.contains("work") || f.contains("office") || f.contains("van phong") || f.contains("co quan") -> WORK
                     f.contains("truong") || f.contains("school") -> SCHOOL
                     else -> null
                 }

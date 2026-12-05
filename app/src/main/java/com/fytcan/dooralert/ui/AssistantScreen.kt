@@ -148,12 +148,13 @@ fun AssistantScreen(go: (Screen) -> Unit) {
         SavedPlace.entries.forEach { p ->
             var v by remember(places) { mutableStateOf(places[p].orEmpty()) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(v, { v = it }, label = { Text(p.labelVi) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(v, { v = it }, label = { Text(p.labelVi + if (p.mapsLabel != null) " (trống = theo Google Maps)" else "") }, singleLine = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { prefs.setPlace(p, v) }, enabled = v.trim() != places[p].orEmpty()) { Text("Lưu") }
             }
         }
-        Text("Nhập địa chỉ như gõ trên Google Maps, hoặc tọa độ \"10.77,106.70\".", color = Color.Gray)
+        Text("Để trống Nhà và Công ty thì dùng Nhà riêng / Cơ quan đã lưu trong Google Maps (đăng nhập cùng tài khoản trên màn). " +
+            "Trường không có nhãn chuẩn trong Maps nên cần nhập. Nhập tay thì địa chỉ ở đây được ưu tiên.", color = Color.Gray)
 
         SectionTitle("Lệnh tùy chỉnh (mở app)")
         custom.forEachIndexed { i, c ->

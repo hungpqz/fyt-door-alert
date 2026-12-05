@@ -36,9 +36,12 @@ class CarToolExecutor(private val ctx: Context) {
             is CarCommand.Media -> media(cmd.action)
             is CarCommand.Navigate -> navigate(cmd.destination, cmd.destination)
             is CarCommand.NavigateSaved -> {
-                val addr = prefs.places.value[cmd.place].orEmpty()
-                if (addr.isBlank()) ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Hãy nhập trong app DoorAlert, mục Trợ lý giọng nói.", true)
-                else navigate(addr, "${cmd.place.labelVi} ($addr)")
+                val manual = prefs.places.value[cmd.place].orEmpty().trim()
+                when (val target = cmd.place.navTarget(manual)) {
+                    null -> ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Hãy nhập trong app DoorAlert, mục Trợ lý giọng nói.", true)
+                    // Không nhập tay: Google Maps tự dùng Nhà riêng/Cơ quan đã lưu trong tài khoản.
+                    else -> navigate(target, if (manual.isEmpty()) "${cmd.place.labelVi} (đã lưu trong Google Maps)" else "${cmd.place.labelVi} ($manual)")
+                }
             }
             is CarCommand.SetVolume -> setVolume(cmd.percent)
             is CarCommand.ChangeVolume -> setVolume(volumePercent() + cmd.deltaPercent)

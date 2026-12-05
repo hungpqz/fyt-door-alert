@@ -59,10 +59,10 @@ object CarTools {
             "Start Google Maps turn-by-turn navigation to an address or place name ('chỉ đường đến ...', 'đi đến ...'). " +
                 "Do NOT use for home, work/company or school: use $NAVIGATE_SAVED instead.",
             props = mapOf("destination" to str("Address or place name, in Vietnamese as spoken")), required = listOf("destination")))
-        val saved = config.places.filterValues { it.isNotBlank() }.keys
+        val saved = SavedPlace.entries.filter { it.navTarget(config.places[it]) != null }
         add(tool(NAVIGATE_SAVED,
             "Navigate to a place saved in settings: home ('về nhà'), work ('công ty', 'cơ quan') or school ('trường'). " +
-                "Saved now: " + (if (saved.isEmpty()) "none" else saved.joinToString { it.id }) + ".",
+                "Home and work come from the Google Maps saved places. Available now: " + saved.joinToString { it.id } + ".",
             props = mapOf("place" to enumStr("home | work | school", SavedPlace.entries.map { it.id })), required = listOf("place")))
         add(tool(SET_VOLUME,
             "Set the media volume of the car head unit to an exact percentage.",
