@@ -177,6 +177,7 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
     }
 
     private suspend fun activate(act: XiaozhiOta.Activation): Boolean {
+        abandonFocus()   // chờ kích hoạt có thể lâu: trả âm thanh cho app khác
         _state.value = AsstState.NeedActivation(act.code!!, act.message)
         say("Mã kích hoạt ${act.code}. Vào xiaozhi.me, Thêm thiết bị, nhập mã này.", fromUser = false)
         beep(ToneGenerator.TONE_PROP_ACK)
@@ -186,6 +187,7 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
             if (code == 200) {
                 say("Đã kích hoạt xong.", fromUser = false)
                 _state.value = AsstState.Connecting
+                requestFocus()
                 return true
             }
             delay(5_000)
