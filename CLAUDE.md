@@ -15,6 +15,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
   bước kiểm lúc chạy: service tồn tại, DESCRIPTOR toolkit và module đúng. Không khai báo số của cmd.
 - FYTCanbusMonitor (không giấy phép) và FYT-Launcher-Mod chỉ dùng làm nguồn thông tin, KHÔNG chép mã.
+- OBD2 (ELM327 Bluetooth, module obd/) là đường riêng, không qua com.syu.ms: chỉ gửi lệnh AT của
+  bộ ELM và yêu cầu ĐỌC mode 01 (và sau này 03 đọc lỗi). Xóa lỗi (mode 04) chỉ khi người dùng bấm, có xác nhận.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
@@ -28,7 +30,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
-               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng)
+               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser)
 - app/ .../          Graph (DI thủ công), Settings
 - app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
                      SyuBridge (kiểm an toàn, bind, linkToDeath, bind lại, đếm tham chiếu mã), FakeSyuSource
@@ -37,8 +39,10 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                      MonitorService + SignalPanel (bảng tín hiệu nổi, nút Tiếp/Dừng của phiên ghi)
 - app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5, note giải mã), LiveBoard, LogSession (ghi theo checklist), LiveValues, Labels (labels.json), Exporter (zip → Download)
 - app/ .../keys/     KeyMapRepository (keymap.json), KeyActionRunner (chạy chức năng phía Android)
+- app/ .../obd/      ObdManager (ELM327, tự nối lại), ElmLink (SPP/BLE), ObdScanner (tìm + ghép đôi), ObdWidget
+- app/ .../update/   Updater (tự cập nhật từ repo release công khai)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
-- app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Log, KeyMap, Diagnostics, DiagScreens
+- app/ .../ui/       MainActivity (Compose), Home, Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)
 

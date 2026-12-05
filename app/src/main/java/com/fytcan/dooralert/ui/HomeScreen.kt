@@ -162,6 +162,7 @@ fun HomeScreen(go: (Screen) -> Unit) {
         }
         VoltageSettings()
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
+        Button(onClick = { go(Screen.Obd) }, Modifier.fillMaxWidth()) { Text("OBD2: thông số động cơ + widget màn hình chính") }
         Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }
 
         SectionTitle("Công cụ")

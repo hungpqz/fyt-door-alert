@@ -90,6 +90,14 @@ Số thứ tự các hàm khớp giữa ba nguồn độc lập (FYTCanbusMonito
 xem `SyuIpcSpec.kt`. Muốn chắc tuyệt đối, đối chiếu theo [docs/device/README.md](docs/device/README.md).
 Có thể tắt kết nối thật ở trang chính (mục Nâng cao: phát lại log).
 
+## OBD2 qua ELM327 + widget màn hình chính (0.6.0)
+
+Trang chủ → "OBD2". Cắm bộ ELM327 (Bluetooth thường hoặc BLE), bật khóa ON, bấm "Tìm bộ OBD":
+app liệt kê bộ đã ghép đôi + quét Bluetooth/BLE, đưa tên giống OBD lên đầu; chọn là tự ghép đôi
+(PIN 1234, máy hỏi thì nhập 1234/0000), lưu lại và tự nối lại mỗi lần nổ máy. Đọc mode 01: tốc độ,
+vòng tua, nước làm mát, tải, bướm ga, điện áp ECU, nhiên liệu, nhiệt khí nạp, MAP, MAF… (chỉ
+thông số xe hỗ trợ). Widget "DoorAlert: thông số xe" (6 ô + cửa) thêm từ danh sách widget của launcher.
+
 ## Tự cập nhật (0.5.0)
 
 Mỗi lần push main, CI đăng APK + `version.json` lên repo công khai

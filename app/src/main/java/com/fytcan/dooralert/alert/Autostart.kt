@@ -33,7 +33,9 @@ object Autostart {
         log(c, reason)
         val s = Graph.settings(c)
         if (s.alertEnabled.value && !DoorAlertService.running.value) DoorAlertService.start(c)
-        if (s.panelEnabled.value || s.wantsVoltage || Graph.keys(c).map.value.isNotEmpty()) MonitorService.start(c)
+        if (s.wantsMonitor || Graph.keys(c).map.value.isNotEmpty() || com.fytcan.dooralert.obd.ObdWidget.hasWidgets(c)) {
+            MonitorService.start(c)
+        }
         scheduleWatchdog(c)
     }
 

@@ -15,6 +15,8 @@ import com.fytcan.core.CanKey
 import com.fytcan.core.Defaults
 import com.fytcan.core.KeyMapper
 import com.fytcan.dooralert.keys.KeyActionRunner
+import com.fytcan.dooralert.obd.ObdManager
+import com.fytcan.dooralert.obd.ObdWidget
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.debug.LiveBoard
 import com.fytcan.dooralert.debug.LogSession
@@ -72,11 +74,25 @@ class MonitorService : Service() {
             }
         }
         voltOverlay = VoltageOverlay(this)
+        // OBD2: tự nối lại bộ ELM327 đã chọn (mỗi lần nổ máy bộ ELM bật lại, app tự thử tới khi được).
+        scope.launch {
+            settings.obdAddress.collect { addr ->
+                ObdManager.stop()
+                if (addr != null) ObdManager.start(this@MonitorService, addr, settings.obdBle)
+            }
+        }
+        // Widget màn hình chính: cập nhật 1 giây/lần khi có widget.
+        scope.launch {
+            while (isActive) {
+                ObdWidget.updateAll(this@MonitorService)
+                delay(1_000)
+            }
+        }
         scope.launch {
             while (isActive) {
                 val session = LogSession.state.value
                 val showPanel = settings.panelEnabled.value || session.active
-                if (!showPanel && keyRepo.map.value.isEmpty() && !settings.wantsVoltage) {
+                if (!showPanel && keyRepo.map.value.isEmpty() && !settings.wantsMonitor && !ObdWidget.hasWidgets(this@MonitorService)) {
                     panel.hide(); voltOverlay.hide(); stopSelf(); break
                 }
                 if (showPanel) panel.update(board.lines(), session) else panel.hide()
@@ -109,6 +125,7 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        ObdManager.stop()
         Graph.source(this).stopListening(listening)
         panel.hide()
         if (::voltOverlay.isInitialized) voltOverlay.hide()

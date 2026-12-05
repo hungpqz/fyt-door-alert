@@ -49,6 +49,20 @@ class Settings(context: Context) {
     /** Cần dịch vụ nền phụ cho phần điện áp không. */
     val wantsVoltage: Boolean get() = _voltStatus.value || _voltOverlay.value
 
+    /** Có phần nào cần dịch vụ nền phụ (MonitorService) không (trừ phím gán, xem Autostart). */
+    val wantsMonitor: Boolean get() = _panelEnabled.value || wantsVoltage || _obdAddress.value != null
+
+    /** Bộ OBD2 (ELM327) đã chọn: địa chỉ Bluetooth, tên, bản BLE hay không. null = chưa chọn. */
+    private val _obdAddress = MutableStateFlow(sp.getString(K_OBD_ADDR, null))
+    val obdAddress: StateFlow<String?> = _obdAddress
+    val obdName: String get() = sp.getString(K_OBD_NAME, null) ?: "ELM327"
+    val obdBle: Boolean get() = sp.getBoolean(K_OBD_BLE, false)
+
+    fun setObd(address: String?, name: String?, ble: Boolean) {
+        sp.edit().putString(K_OBD_ADDR, address).putString(K_OBD_NAME, name).putBoolean(K_OBD_BLE, ble).apply()
+        _obdAddress.value = address
+    }
+
     private val _panelEnabled = MutableStateFlow(sp.getBoolean(K_PANEL, false))
     /** Bảng tín hiệu nổi (điện áp, số lùi, đèn, tốc độ, phím…) đè lên mọi app. */
     val panelEnabled: StateFlow<Boolean> = _panelEnabled
@@ -69,6 +83,9 @@ class Settings(context: Context) {
         const val K_VOL = "beep_volume"
         const val K_PANEL = "signal_panel"
         const val K_STREAM = "beep_stream"
+        const val K_OBD_ADDR = "obd_address"
+        const val K_OBD_NAME = "obd_name"
+        const val K_OBD_BLE = "obd_ble"
         const val K_VOLT_STATUS = "volt_status"
         const val K_VOLT_OVERLAY = "volt_overlay"
         const val K_VOLT_POS = "volt_pos"

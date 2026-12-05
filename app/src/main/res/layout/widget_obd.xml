@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget màn hình chính: 6 ô thông số (OBD2 + CAN) và một dòng trạng thái cửa/kết nối. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="6dp">
+    <TextView android:id="@+id/w_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingBottom="2dp"
+        android:text="DoorAlert" android:textColor="#FFB0BEC5" android:textSize="12sp" android:maxLines="1" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_speed" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Tốc độ · km/h" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_rpm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_rpm" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Vòng tua · v/ph" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_coolant" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_coolant" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Nước làm mát · °C" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_volt" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_volt" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Ắc quy · V" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_load" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_load" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Tải máy · %" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/tile_bg"
+            android:orientation="vertical" android:gravity="center" android:padding="4dp">
+            <TextView android:id="@+id/v_fuel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="--" android:textColor="#FFFFFFFF" android:textSize="26sp" android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView android:id="@+id/l_fuel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Nhiên liệu · %" android:textColor="#FF90A4AE" android:textSize="11sp" android:maxLines="1" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
