@@ -33,7 +33,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
-               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN),
+               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings

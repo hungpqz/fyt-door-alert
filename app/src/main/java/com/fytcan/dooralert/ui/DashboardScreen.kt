@@ -364,7 +364,7 @@ private fun SidePanel(d: DashData, go: (Screen) -> Unit, modifier: Modifier) {
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile("Ngoài trời", d.outside, "%.0f", "°C", null, Modifier.weight(1f), hint = "cần OBD2")
-            AirCard(d.air, { go(Screen.Log) }, Modifier.weight(2f))
+            AirCard(d.air, { go(Screen.AirProbe) }, Modifier.weight(2f))
         }
     }
 }
@@ -384,11 +384,11 @@ private fun AirCard(air: AirFrame?, openLog: () -> Unit, modifier: Modifier) {
         Text("ĐIỀU HÒA", color = TextLo, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         if (air == null) {
             Text("Chưa nhận dữ liệu AC từ hộp Raise", color = TextHi, fontSize = 15.sp, maxLines = 2)
-            Text("Bật AC rồi chạm vào đây → Ghi log, làm 3 bước Điều hòa để tìm mã", color = Stale, fontSize = 11.sp, maxLines = 2)
+            Text("Chạm vào đây để chạy bài Dò mã điều hòa (khoảng 2 phút)", color = Stale, fontSize = 11.sp, maxLines = 2)
         } else {
             Text(air.data.joinToString(" ") { "%02X".format(it) }, color = TextHi, fontSize = 18.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("Khung AC thô · đổi ${com.fytcan.core.SignalBoard.ago(air.ageMs)} · chạm để ghi log giải mã",
+            Text("Khung AC thô · đổi ${com.fytcan.core.SignalBoard.ago(air.ageMs)} · chạm để dò mã chính xác",
                 color = TextLo, fontSize = 11.sp, maxLines = 2)
         }
     }

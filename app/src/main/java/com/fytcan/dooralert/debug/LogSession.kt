@@ -3,6 +3,7 @@ package com.fytcan.dooralert.debug
 import android.content.Context
 import android.util.Log
 import com.fytcan.core.ActionChecklist
+import com.fytcan.core.AirProbe
 import com.fytcan.core.ActionStep
 import com.fytcan.core.CanKey
 import com.fytcan.core.Defaults
@@ -39,6 +40,9 @@ object LogSession {
         val csv: String? = null,
         val summary: List<StepRecorder.StepSummary> = emptyList(),
         val savedTo: String? = null,
+        /** Phiên dò mã điều hòa (AirProbe): báo cáo phân tích sau khi xong. */
+        val airProbe: Boolean = false,
+        val airReport: String? = null,
     ) {
         val step: ActionStep? get() = steps.getOrNull(index)
         val finished: Boolean get() = !active && summary.isNotEmpty()
@@ -53,11 +57,29 @@ object LogSession {
     private var app: Context? = null
     private var logger: CanLogger? = null
     private var recorder: StepRecorder? = null
+    private var probe: AirProbe? = null
     private var job: Job? = null
     private var keys: List<CanKey> = emptyList()
 
+    /** Bắt đầu bài dò mã điều hòa: ghi log như checklist, đồng thời AirProbe tự phân tích. */
+    fun startAirProbe(ctx: Context) = synchronized(lock) {
+        if (_state.value.active) return
+        val p = AirProbe()
+        start(ctx, AirProbe.asChecklist(p.steps))
+        probe = p
+        p.start()
+        _state.value = _state.value.copy(airProbe = true)
+    }
+
+    /** Ghi chú cho bước của bài dò AC (vd số độ đang hiện). */
+    fun noteAir(step: Int, text: String) = synchronized(lock) { probe?.note(step, text) }
+
+    /** Số kênh đã đổi trong bước hiện tại của bài dò AC (để người dùng thấy app có nhận). */
+    fun airChanged(): Int = synchronized(lock) { probe?.let { it.changedCount(it.current) } ?: 0 }
+
     fun start(ctx: Context, steps: List<ActionStep> = ActionChecklist.default) = synchronized(lock) {
         if (_state.value.active) return
+        probe = null
         val c = ctx.applicationContext
         app = c
         val source = Graph.source(c)
@@ -74,6 +96,7 @@ object LogSession {
                 synchronized(lock) {
                     logger?.log(ev)
                     recorder?.onEvent(ev)
+                    probe?.onEvent(ev)
                 }
             }
         }
@@ -97,6 +120,7 @@ object LogSession {
         val now = System.currentTimeMillis()
         logger?.mark(stepMark(s.steps, s.index, if (skip) "BỎ QUA" else "KẾT THÚC"))
         if (skip) rec.skip(now) else rec.next(now)
+        probe?.let { if (skip) it.skip() else it.next() }
         if (rec.finished) {
             finish(now)
         } else {
@@ -110,11 +134,12 @@ object LogSession {
         val now = System.currentTimeMillis()
         logger?.mark(stepMark(_state.value.steps, _state.value.index, "DỪNG"))
         recorder?.stop(now)
+        probe?.stop()
         finish(now)
     }
 
     /** Xóa kết quả cũ để ghi lượt mới. */
-    fun reset() = synchronized(lock) { if (!_state.value.active) _state.value = State() }
+    fun reset() = synchronized(lock) { if (!_state.value.active) { probe = null; _state.value = State() } }
 
     private fun finish(now: Long) {
         val c = app ?: return
@@ -129,7 +154,17 @@ object LogSession {
         val summary = rec?.summary().orEmpty()
         val saved = runCatching { save(c, csv, summary, _state.value.steps) }
             .onFailure { Log.e(TAG, "Không lưu được tóm tắt", it) }.getOrNull()
-        _state.value = _state.value.copy(active = false, summary = summary, savedTo = saved, csv = csv?.name)
+        val air = probe?.let { p ->
+            val text = p.report()
+            runCatching {
+                val dir = csv?.parentFile ?: File(c.getExternalFilesDir(null), "canlog").apply { mkdirs() }
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                File(dir, "air_probe_$stamp.txt").writeText("File log: ${csv?.name ?: "(không có)"}\n\n$text")
+            }.onFailure { Log.e(TAG, "Không lưu được kết quả dò AC", it) }
+            text
+        }
+        probe = null
+        _state.value = _state.value.copy(active = false, summary = summary, savedTo = saved, csv = csv?.name, airReport = air)
     }
 
     private fun stepMark(steps: List<ActionStep>, i: Int, what: String) =

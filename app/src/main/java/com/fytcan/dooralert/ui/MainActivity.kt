@@ -29,6 +29,7 @@ enum class Screen(val title: String) {
     Wizard("Wizard dò cửa 3/3"),
     Debug("Debug CAN"),
     Log("Ghi log theo checklist"),
+    AirProbe("Dò mã điều hòa"),
     KeyMap("Gán phím xe"),
     Obd("OBD2 (ELM327)"),
     Assistant("Trợ lý giọng nói Xiaozhi"),
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Wizard -> WizardScreen(onDone = { screen = Screen.Doors })
                             Screen.Debug -> DebugScreen()
                             Screen.Log -> LogScreen()
+                            Screen.AirProbe -> AirProbeScreen()
                             Screen.KeyMap -> KeyMapScreen()
                             Screen.Obd -> ObdScreen()
                             Screen.Assistant -> AssistantScreen { screen = it }
