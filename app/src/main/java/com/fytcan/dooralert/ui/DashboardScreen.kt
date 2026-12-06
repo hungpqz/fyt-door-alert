@@ -51,7 +51,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fytcan.core.ConnectionState
+import com.fytcan.core.AirFrame
 import com.fytcan.core.DashData
+import com.fytcan.core.DashValue
+import com.fytcan.core.RaiseFrame
 import com.fytcan.core.Dashboard
 import com.fytcan.core.Door
 import com.fytcan.dooralert.Graph
@@ -78,6 +81,8 @@ private val Accent2 = Color(0xFF3B82F6)
 private val Ok = Color(0xFF34D399)
 private val Warn = Color(0xFFFBBF24)
 private val Bad = Color(0xFFF43F5E)
+/** Màu số cũ: giữ giá trị cuối nhưng đã lâu không cập nhật / mất kết nối. */
+private val Stale = Color(0xFFFACC15)
 
 /** Chiều cao dải trống dưới cùng, chừa cho nút nổi trợ lý Xiaozhi. */
 private val AssistantBar = 84.dp
@@ -113,8 +118,12 @@ fun DashboardScreen(go: (Screen) -> Unit) {
         while (true) {
             val t = System.currentTimeMillis()
             val obd = ObdManager.values.value.mapValues { it.value.value to it.value.timeMs }
+            val air = board.frame(RaiseFrame.CMD_AIR)?.let { (f, at) -> AirFrame(f.data, t - at) }
             data = Dashboard.build(
                 obd = obd,
+                obdConnected = ObdManager.conn.value is ObdManager.Conn.Connected,
+                canConnected = source.connection.value == ConnectionState.Connected,
+                air = air,
                 canSpeed = board.speed() ?: DoorAlertService.speed.value,
                 canVoltage = board.voltage()?.first,
                 reverse = board.reverse(),
@@ -128,7 +137,7 @@ fun DashboardScreen(go: (Screen) -> Unit) {
             delay(200)
         }
     }
-    val d = data ?: Dashboard.build(emptyMap(), null, null, null, emptySet(), 0)
+    val d = data ?: Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 0)
 
     Column(Modifier.fillMaxSize().background(Bg).padding(horizontal = 16.dp).padding(top = 10.dp)) {
         TopStrip(
@@ -145,12 +154,12 @@ fun DashboardScreen(go: (Screen) -> Unit) {
             if (maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Gauges(d, Modifier.weight(1.55f).fillMaxHeight())
-                    SidePanel(d, Modifier.weight(1f).fillMaxHeight())
+                    SidePanel(d, go, Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Gauges(d, Modifier.weight(1f).fillMaxWidth())
-                    SidePanel(d, Modifier.weight(1.2f).fillMaxWidth())
+                    SidePanel(d, go, Modifier.weight(1.2f).fillMaxWidth())
                 }
             }
         }
@@ -229,15 +238,15 @@ private fun Chip(text: String, color: Color, filled: Boolean = false) {
 private fun Gauges(d: DashData, modifier: Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Gauge(
-            value = d.rpm?.div(1000), max = Dashboard.RPM_MAX / 1000, red = Dashboard.RPM_RED / 1000,
+            value = d.rpm?.value?.div(1000), max = Dashboard.RPM_MAX / 1000, red = Dashboard.RPM_RED / 1000,
             majorStep = 1.0, label = "VÒNG TUA", unit = "×1000 v/ph",
-            text = d.rpm?.let { "%.0f".format(it) } ?: "—",
+            text = d.rpm?.let { "%.0f".format(it.value) } ?: "—", stale = d.rpm?.stale == true,
             modifier = Modifier.weight(0.85f).aspectRatio(1f, matchHeightConstraintsFirst = true),
         )
         Gauge(
-            value = d.speed, max = Dashboard.SPEED_MAX, red = null,
+            value = d.speed?.value, max = Dashboard.SPEED_MAX, red = null,
             majorStep = 20.0, label = "TỐC ĐỘ", unit = "km/h",
-            text = d.speed?.let { "%.0f".format(it) } ?: "—",
+            text = d.speed?.let { "%.0f".format(it.value) } ?: "—", stale = d.speed?.stale == true,
             modifier = Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true),
         )
     }
@@ -250,8 +259,10 @@ private fun Gauges(d: DashData, modifier: Modifier) {
 @Composable
 private fun Gauge(
     value: Double?, max: Double, red: Double?, majorStep: Double,
-    label: String, unit: String, text: String, modifier: Modifier,
+    label: String, unit: String, text: String, modifier: Modifier, stale: Boolean = false,
 ) {
+    // Số cũ: giữ giá trị cuối, đổi kim và chữ sang vàng.
+    val needle = if (stale) Stale else Accent
     val frac by animateFloatAsState(Dashboard.fraction(value, max), tween(300), label = "kim")
     val tm = rememberTextMeasurer()
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
@@ -276,7 +287,8 @@ private fun Gauge(
             if (frac > 0.002f) {
                 val hot = red != null && frac >= (red / max)
                 drawArc(
-                    Brush.sweepGradient(listOf(Accent2, Accent, if (hot) Bad else Accent), c),
+                    if (stale) Brush.sweepGradient(listOf(Stale.copy(alpha = 0.5f), Stale), c)
+                    else Brush.sweepGradient(listOf(Accent2, Accent, if (hot) Bad else Accent), c),
                     start, sweep * frac, false, tl, arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }
@@ -307,15 +319,15 @@ private fun Gauge(
             // Kim.
             if (value != null) {
                 rotate(start + sweep * frac, c) {
-                    drawLine(Accent, c, Offset(c.x + arcR * 0.78f, c.y), strokeWidth = r * 0.022f, cap = StrokeCap.Round)
+                    drawLine(needle, c, Offset(c.x + arcR * 0.78f, c.y), strokeWidth = r * 0.022f, cap = StrokeCap.Round)
                 }
             }
             drawCircle(PanelEdge, r * 0.06f, c)
             drawCircle(Accent, r * 0.03f, c)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = side * 0.42f)) {
-            Text(text, color = TextHi, fontSize = (side.value * 0.13f).sp, fontWeight = FontWeight.Bold)
-            Text(unit, color = TextLo, fontSize = 13.sp)
+            Text(text, color = if (stale) Stale else TextHi, fontSize = (side.value * 0.13f).sp, fontWeight = FontWeight.Bold)
+            Text(if (stale) "$unit · số cũ" else unit, color = if (stale) Stale else TextLo, fontSize = 13.sp)
         }
         Text(label, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
@@ -323,7 +335,7 @@ private fun Gauge(
 }
 
 @Composable
-private fun SidePanel(d: DashData, modifier: Modifier) {
+private fun SidePanel(d: DashData, go: (Screen) -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel)
@@ -345,16 +357,39 @@ private fun SidePanel(d: DashData, modifier: Modifier) {
         val volt = d.voltage
         val cool = d.coolant
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Ắc quy", volt?.let { "%.1f".format(it) }, "V",
-                volt?.let { levelColor(Dashboard.voltLevel(it)) }, Modifier.weight(1f))
-            Tile("Nước làm mát", cool?.let { "%.0f".format(it) }, "°C",
-                cool?.let { levelColor(Dashboard.coolantLevel(it), lowIsCold = true) }, Modifier.weight(1f), hint = "OBD2")
-            Tile("Nhiên liệu", d.fuel?.let { "%.0f".format(it) }, "%", null, Modifier.weight(1f), hint = "OBD2")
+            Tile("Ắc quy", volt, "%.1f", "V", volt?.let { levelColor(Dashboard.voltLevel(it.value)) }, Modifier.weight(1f))
+            Tile("Nước làm mát", cool, "%.0f", "°C",
+                cool?.let { levelColor(Dashboard.coolantLevel(it.value), lowIsCold = true) }, Modifier.weight(1f), hint = "cần OBD2")
+            Tile("Nhiên liệu", d.fuel, "%.0f", "%", null, Modifier.weight(1f), hint = "cần OBD2")
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Ngoài trời", d.outside?.let { "%.0f".format(it) }, "°C", null, Modifier.weight(1f), hint = "OBD2")
-            Tile("Trong xe", null, "°C", null, Modifier.weight(1f), hint = "chờ mã")
-            Tile("Điều hòa", null, "°C", null, Modifier.weight(1f), hint = "chờ mã")
+            Tile("Ngoài trời", d.outside, "%.0f", "°C", null, Modifier.weight(1f), hint = "cần OBD2")
+            AirCard(d.air, { go(Screen.Log) }, Modifier.weight(2f))
+        }
+    }
+}
+
+/**
+ * Ô điều hòa: hộp Raise có gửi khung AC (0x21) thì hiện byte thô và lúc đổi gần nhất; khi log
+ * checklist xác định được byte nào là nhiệt độ thì ô này sẽ hiện số độ (và sau đó nút chỉnh).
+ */
+@Composable
+private fun AirCard(air: AirFrame?, openLog: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Panel)
+            .border(1.dp, PanelEdge, RoundedCornerShape(18.dp)).clickable(onClick = openLog)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("ĐIỀU HÒA", color = TextLo, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        if (air == null) {
+            Text("Chưa nhận dữ liệu AC từ hộp Raise", color = TextHi, fontSize = 15.sp, maxLines = 2)
+            Text("Bật AC rồi chạm vào đây → Ghi log, làm 3 bước Điều hòa để tìm mã", color = Stale, fontSize = 11.sp, maxLines = 2)
+        } else {
+            Text(air.data.joinToString(" ") { "%02X".format(it) }, color = TextHi, fontSize = 18.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("Khung AC thô · đổi ${com.fytcan.core.SignalBoard.ago(air.ageMs)} · chạm để ghi log giải mã",
+                color = TextLo, fontSize = 11.sp, maxLines = 2)
         }
     }
 }
@@ -366,19 +401,29 @@ private fun levelColor(level: Int, lowIsCold: Boolean = false): Color = when (le
 }
 
 @Composable
-private fun Tile(label: String, value: String?, unit: String, color: Color?, modifier: Modifier, hint: String? = null) {
+private fun Tile(
+    label: String, v: DashValue?, fmt: String, unit: String, color: Color?, modifier: Modifier, hint: String? = null,
+) {
     Column(
         modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Panel)
             .border(1.dp, PanelEdge, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label.uppercase(), color = TextLo, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+        val c = when {
+            v == null -> TextLo
+            v.stale -> Stale
+            else -> color ?: TextHi
+        }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value ?: "—", color = if (value == null) TextLo else (color ?: TextHi), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(v?.let { fmt.format(it.value) } ?: "—", color = c, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(4.dp))
             Text(unit, color = TextLo, fontSize = 13.sp, modifier = Modifier.padding(bottom = 5.dp))
         }
-        Text(if (value == null) (hint ?: "chưa có dữ liệu") else " ", color = TextLo, fontSize = 11.sp, maxLines = 1)
+        Text(
+            when { v == null -> hint ?: "chưa có dữ liệu"; v.stale -> "số cũ (chưa cập nhật)"; else -> " " },
+            color = if (v?.stale == true) Stale else TextLo, fontSize = 11.sp, maxLines = 1,
+        )
     }
 }
 

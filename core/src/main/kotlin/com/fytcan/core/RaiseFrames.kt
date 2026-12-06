@@ -8,7 +8,7 @@ package com.fytcan.core
  *   0x20 phím bấm trên xe (byte0 = mã phím, byte1 = 1 nhấn / 0 nhả / 2 giữ)
  *   0x22 cảm biến lùi sau, 0x23 cảm biến trước, 0x24 trạng thái thân xe (byte0 bit 0x40 = cửa lái)
  *   0x26 đồng hồ xe (năm-2000, tháng, ngày, giờ, phút, giây), 0x29 có thể là góc vô lăng (đoán)
- *   0x7D báo thay đổi, 0x51 chưa rõ
+ *   0x21 điều hòa (đoán theo giao thức Raise, chưa thấy trong log Fiesta), 0x7D báo thay đổi, 0x51 chưa rõ
  */
 data class RaiseFrame(val cmd: Int, val data: IntArray, val checksumOk: Boolean) {
     val name: String get() = NAMES[cmd] ?: "0x%02X".format(cmd)
@@ -37,6 +37,7 @@ data class RaiseFrame(val cmd: Int, val data: IntArray, val checksumOk: Boolean)
     companion object {
         const val HEADER = 0x2E
         const val CMD_KEY = 0x20
+        const val CMD_AIR = 0x21
         const val CMD_REAR_PARK = 0x22
         const val CMD_FRONT_PARK = 0x23
         const val CMD_BODY = 0x24
@@ -46,7 +47,7 @@ data class RaiseFrame(val cmd: Int, val data: IntArray, val checksumOk: Boolean)
         val NAMES = mapOf(
             CMD_KEY to "Phím", CMD_REAR_PARK to "Cảm biến lùi", CMD_FRONT_PARK to "Cảm biến trước",
             CMD_BODY to "Thân xe", CMD_CLOCK to "Đồng hồ xe", CMD_STEER to "Vô lăng?",
-            CMD_CHANGE to "Báo đổi", 0x51 to "0x51",
+            CMD_CHANGE to "Báo đổi", 0x51 to "0x51", CMD_AIR to "Điều hòa?",
         )
 
         /** Phím vô lăng đã xác minh trên xe (log checklist 2026-12-04). 82/83/84 chưa rõ. */

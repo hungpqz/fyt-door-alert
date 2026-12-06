@@ -103,6 +103,7 @@ class SignalBoard(
             k != null && nowMs - lastKeyAt < freshMs,
         )
         frames[RaiseFrame.CMD_BODY]?.let { out += Line("Thân xe 0x24", it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
+        frames[RaiseFrame.CMD_AIR]?.let { out += Line("Điều hòa? 0x21", it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_REAR_PARK]?.let { out += Line("Cảm biến lùi", it.data.joinToString(";"), freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_FRONT_PARK]?.let { out += Line("Cảm biến trước", it.data.joinToString(";"), freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_STEER]?.let { out += Line("Vô lăng?", it.data.joinToString(";"), freshCmd(it.cmd)) }
@@ -118,6 +119,12 @@ class SignalBoard(
     fun voltage(): Double? {
         val v = profile.voltage ?: return null
         return last[v.key]?.let { v.read(it) }
+    }
+
+    /** Khung thô Raise mới nhất theo lệnh và thời điểm nó đổi lần cuối (ms). */
+    fun frame(cmd: Int): Pair<RaiseFrame, Long>? {
+        val f = frames[cmd] ?: return null
+        return f to (frameAt[cmd] ?: 0L)
     }
 
     /** Tốc độ theo CAN (km/h), null nếu không có mã hoặc chưa có dữ liệu. */
