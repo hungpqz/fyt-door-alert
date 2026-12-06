@@ -19,6 +19,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - FYTCanbusMonitor (không giấy phép) và FYT-Launcher-Mod chỉ dùng làm nguồn thông tin, KHÔNG chép mã.
 - OBD2 (ELM327 Bluetooth, module obd/) là đường riêng, không qua com.syu.ms: chỉ gửi lệnh AT của
   bộ ELM và yêu cầu ĐỌC mode 01 (và sau này 03 đọc lỗi). Xóa lỗi (mode 04) chỉ khi người dùng bấm, có xác nhận.
+  Ngoại lệ người dùng đã duyệt (2026-12-06, tìm góc lái cho vạch lùi): bài "Dò góc lái" (obd/SteerProbeRunner,
+  core/Steering.kt) được nghe bus thụ động (ATMA, ELM im lặng) và gửi mode 22 ReadDataByIdentifier (chỉ đọc)
+  tới PSCM 730 / ABS 760 / RCM 737. Không dùng service ghi/điều khiển (2E, 2F, 31, 10, 11, 14, 27…).
 - Trợ lý Xiaozhi (app/.../assistant, core/.../assistant) chỉ dùng intent Android + mạng, không chạm CAN.
   Ngoại lệ người dùng đã duyệt (2026-12-05): RIÊNG lệnh điều hòa (tăng/giảm nhiệt độ, bật/tắt AC) được ghi
   xuống hộp CAN, sau công tắc mặc định TẮT. Mã đọc đã xác định (core/Climate.kt). Bước hiện tại: thử từng
@@ -38,7 +41,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
-               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Climate (giải mã 0x21, AirKeys, AirTests),
+               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -49,7 +52,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                      MonitorService + SignalPanel (bảng tín hiệu nổi, nút Tiếp/Dừng của phiên ghi)
 - app/ .../debug/    CanLogger (CSV, xoay 10 MB × 5, note giải mã), LiveBoard, LogSession (ghi theo checklist), LiveValues, Labels (labels.json), Exporter (zip → Download)
 - app/ .../keys/     KeyMapRepository (keymap.json), KeyActionRunner (chạy chức năng phía Android)
-- app/ .../obd/      ObdManager (ELM327, tự nối lại), ElmLink (SPP/BLE), ObdScanner (tìm + ghép đôi), ObdWidget
+- app/ .../obd/      ObdManager (ELM327, tự nối lại), ElmLink (SPP/BLE), ObdScanner (tìm + ghép đôi), ObdWidget, SteerProbeRunner (dò góc lái: hộp Raise + OBD, ObdManager.exclusive)
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)

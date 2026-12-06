@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Đọc thông số OBD2 qua bộ ELM327 Bluetooth (cổng nối tiếp SPP). Tách hẳn khỏi com.syu.ms.
@@ -48,6 +50,38 @@ object ObdManager {
 
     private var job: Job? = null
     private var link: ElmLink? = null
+    /** Giữ bộ ELM cho một việc: vòng đọc thông số, hoặc bài dò góc lái (exclusive). */
+    private val busLock = Mutex()
+
+    /** Truy cập ELM trực tiếp cho bài dò góc lái (chỉ lệnh AT, nghe bus, đọc mode 22). */
+    interface Io {
+        fun cmd(c: String, timeoutMs: Long = 2_000, quiet: Boolean = false): String
+        /** Nghe bus (ATMA) trong [ms] mili giây, trả các dòng nhận được. ELM ở chế độ im lặng (không ACK). */
+        fun monitor(ms: Long): List<String>
+    }
+
+    /**
+     * Tạm dừng vòng đọc, cho [block] dùng riêng bộ ELM, rồi đặt lại ELM về mặc định (ATD) và cấu hình
+     * như lúc kết nối. Trả null nếu chưa kết nối.
+     */
+    suspend fun <T> exclusive(block: suspend (Io) -> T): T? {
+        if (_conn.value !is Conn.Connected) return null
+        return busLock.withLock {
+            val l = link ?: return@withLock null
+            val io = object : Io {
+                override fun cmd(c: String, timeoutMs: Long, quiet: Boolean) = this@ObdManager.cmd(l, c, timeoutMs, quiet)
+                override fun monitor(ms: Long): List<String> = monitorRaw(l, ms)
+            }
+            try {
+                block(io)
+            } finally {
+                runCatching {
+                    cmd(l, "ATD", 3_000)
+                    for (c in INIT) cmd(l, c, 2_000)
+                }
+            }
+        }
+    }
 
     @Synchronized
     fun start(ctx: Context, address: String, ble: Boolean) {
@@ -90,7 +124,7 @@ object ObdManager {
 
         _conn.value = Conn.Connecting("Khởi tạo ELM327…")
         val elm = cmd(l, "ATZ", 5_000).lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM?"
-        for (c in listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0")) cmd(l, c, 2_000)
+        for (c in INIT) cmd(l, c, 2_000)
 
         _conn.value = Conn.Connecting("Đang dò giao thức xe (bật khóa ON)…")
         val sup = HashSet<Int>()
@@ -115,8 +149,11 @@ object ObdManager {
         val slow = pids.filter { it.pid !in ObdPids.FAST }
         var slowIdx = 0
         while (scope.isActive && job?.isActive == true) {
-            for (p in fast) read(l, p)
-            if (slow.isNotEmpty()) { read(l, slow[slowIdx % slow.size]); slowIdx++ }
+            busLock.withLock {
+                for (p in fast) read(l, p)
+                if (slow.isNotEmpty()) { read(l, slow[slowIdx % slow.size]); slowIdx++ }
+            }
+            if (pids.isEmpty()) delay(500)
         }
     }
 
@@ -127,7 +164,7 @@ object ObdManager {
     }
 
     /** Gửi một lệnh, đọc tới dấu nhắc '>' hoặc hết giờ. */
-    private fun cmd(l: ElmLink, c: String, timeoutMs: Long): String {
+    private fun cmd(l: ElmLink, c: String, timeoutMs: Long, quiet: Boolean = false): String {
         l.write(c + "\r")
         val sb = StringBuilder()
         val end = System.currentTimeMillis() + timeoutMs
@@ -139,9 +176,37 @@ object ObdManager {
             sb.append(ch.toChar())
         }
         val resp = sb.toString()
-        _log.value = (_log.value + "$c → ${resp.replace('\r', ' ').trim()}").takeLast(30)
+        if (!quiet) _log.value = (_log.value + "$c → ${resp.replace('\r', ' ').trim()}").takeLast(30)
         return resp
     }
+
+    /** ATMA trong [ms], rồi gửi một ký tự để dừng và đọc tới dấu nhắc. */
+    private fun monitorRaw(l: ElmLink, ms: Long): List<String> {
+        l.write("ATMA\r")
+        val sb = StringBuilder()
+        val end = System.currentTimeMillis() + ms
+        while (true) {
+            val left = end - System.currentTimeMillis()
+            if (left <= 0) break
+            val ch = l.readByte(left)
+            if (ch < 0) continue
+            if (ch == '>'.code) return sb.lines()      // ELM tự dừng (vd BUFFER FULL)
+            sb.append(ch.toChar())
+        }
+        l.write("\r")
+        val stopEnd = System.currentTimeMillis() + 1_500
+        while (System.currentTimeMillis() < stopEnd) {
+            val ch = l.readByte(stopEnd - System.currentTimeMillis())
+            if (ch < 0 || ch == '>'.code) break
+            sb.append(ch.toChar())
+        }
+        _log.value = (_log.value + "ATMA ${ms} ms → ${sb.count { it == '\r' }} dòng").takeLast(30)
+        return sb.lines()
+    }
+
+    private fun StringBuilder.lines(): List<String> = toString().split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private val INIT = listOf("ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0")
 
     private fun closeSocket() {
         runCatching { link?.close() }

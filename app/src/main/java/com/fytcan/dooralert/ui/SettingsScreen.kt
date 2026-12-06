@@ -173,6 +173,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
         SectionTitle("Ghi log, debug & hiệu chỉnh")
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
         Button(onClick = { go(Screen.AirProbe) }, Modifier.fillMaxWidth()) { Text("❄ Dò mã điều hòa (nhiệt độ, quạt, bật/tắt AC)") }
+        Button(onClick = { go(Screen.SteerProbe) }, Modifier.fillMaxWidth()) { Text("🛞 Dò góc lái (hộp Raise + OBD2) cho vạch lùi") }
         AirControlCard()
         OutlinedButton(onClick = { go(Screen.Debug) }, Modifier.fillMaxWidth()) { Text("Debug CAN: xem mọi mã") }
         OutlinedButton(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }

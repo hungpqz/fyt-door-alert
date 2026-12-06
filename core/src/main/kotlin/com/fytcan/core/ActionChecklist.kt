@@ -24,7 +24,10 @@ object ActionChecklist {
         ActionStep("Đạp phanh", "Đạp phanh 3 giây, nhả."),
         ActionStep("Nổ máy", "Nổ máy, để chạy không tải 30 giây."),
         ActionStep("Tăng ga", "Xe đứng yên số P/N: đạp ga lên khoảng 2000 v/ph 3 giây, nhả."),
-        ActionStep("Xoay vô lăng", "Xoay hết bên trái, rồi hết bên phải, rồi về giữa."),
+        // Vô lăng: tách 3 bước, mỗi vị trí giữ yên để thấy hộp Raise có gửi góc lái không.
+        ActionStep("Vô lăng: hết trái", "Máy đang nổ, xe đứng yên: đánh lái hết cỡ sang TRÁI, giữ yên 5 giây."),
+        ActionStep("Vô lăng: hết phải", "Đánh lái hết cỡ sang PHẢI, giữ yên 5 giây."),
+        ActionStep("Vô lăng: về giữa", "Trả vô lăng về thẳng, bỏ tay ra 5 giây."),
         ActionStep("Số lùi", "Đạp phanh, vào số lùi 5 giây, về N/P."),
         ActionStep("Chạy chậm", "CHỈ khi an toàn và có người khác bấm: chạy 0 → 20 → 0 km/h.", caution = true),
         // Điều hòa: chỉ để xem hộp Raise có gửi dữ liệu AC lên màn không (app vẫn chỉ đọc).

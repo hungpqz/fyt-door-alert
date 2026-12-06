@@ -30,6 +30,7 @@ enum class Screen(val title: String) {
     Debug("Debug CAN"),
     Log("Ghi log theo checklist"),
     AirProbe("Dò mã điều hòa"),
+    SteerProbe("Dò góc lái (vạch lùi)"),
     KeyMap("Gán phím xe"),
     Obd("OBD2 (ELM327)"),
     Assistant("Trợ lý giọng nói Xiaozhi"),
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Debug -> DebugScreen()
                             Screen.Log -> LogScreen()
                             Screen.AirProbe -> AirProbeScreen()
+                            Screen.SteerProbe -> SteerProbeScreen()
                             Screen.KeyMap -> KeyMapScreen()
                             Screen.Obd -> ObdScreen()
                             Screen.Assistant -> AssistantScreen { screen = it }

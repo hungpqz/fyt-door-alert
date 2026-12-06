@@ -366,6 +366,11 @@ Người dùng chọn làm luôn bản đầy đủ thay vì dò trên xe trư�
 - **Quét:** module 0–17 (danh sách module từ FYTCanbusMonitor). Học nhanh/Wizard nghe module 0–17 mã 0–255
   cộng module 7 mã 256–1199; Debug nghe đủ 0–2047.
 - **Bản build:** GitHub Actions build APK và đăng ở release `latest`; khóa debug cố định trong repo.
+- **0.10.0 Dò góc lái (2026-12-06):** mục tiêu sau cùng là app tự vẽ vạch lùi cong theo vô lăng khi màn FYT không
+  có góc lái. Checklist log tách bước vô lăng thành hết trái / hết phải / về giữa. Màn "Dò góc lái" đo 4 vị trí,
+  cùng lúc nghe hộp Raise và OBD (ATMA thụ động theo dải ID + ID ứng viên 0x010…, mode 22 quét 0x3200–0x33FF,
+  0xDD00–0xDD1F ở PSCM 730 / ABS 760 / RCM 737), core/SteerProbe chọn kênh đứng yên trong vị trí, trái ≠ phải,
+  giữa nằm giữa. Chưa vẽ vạch cho tới khi xác nhận được nguồn góc lái.
 
 ## Lộ trình giao cho Claude Code và CLAUDE.md gợi ý
 
