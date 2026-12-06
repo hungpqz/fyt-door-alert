@@ -10,7 +10,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 ## Luật bắt buộc
 - CHỈ ĐỌC. Không gọi IRemoteModule.cmd, không ghi vào cổng serial.
   Mọi truy cập com.syu.ms đi qua ReadOnlySyuModule. Không thêm hàm gửi lệnh vào CanSource.
-  Ngoại lệ DUY NHẤT: bridge/AirControl gửi phím điều hòa (AirKeys.ALLOWED, module 7, cmd 1 [172, phím]),
+  Ngoại lệ DUY NHẤT: bridge/AirControl gửi phím điều hòa (AirKeys.ALLOWED, module 7, cmd 1 [172, phím(, 0/1)], AirKeys.isValid),
   chỉ khi công tắc "Cho phép gửi lệnh điều hòa" bật (mặc định tắt). Không mở rộng sang lệnh khác.
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
@@ -23,7 +23,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   Ngoại lệ người dùng đã duyệt (2026-12-05): RIÊNG lệnh điều hòa (tăng/giảm nhiệt độ, bật/tắt AC) được ghi
   xuống hộp CAN, sau công tắc mặc định TẮT. Mã đọc đã xác định (core/Climate.kt). Bước hiện tại: thử từng
   lệnh trong Cài đặt (AirControlCard, hỏi "có hoạt động không", tự trả lại trạng thái cũ). Xiaozhi chỉ được
-  dùng các lệnh đã xác nhận (Settings.airConfirmed), làm SAU khi người dùng thử xong. Dashboard chỉ hiển thị.
+  dùng các lệnh đã xác nhận (Settings.airConfirmed, cách gửi Settings.airSend): CarToolExecutor.climate +
+  core/assistant/ClimatePlan (câu nói → số lần bấm). Mỗi lần thử ghi canlog/air_test_*.txt. Dashboard chỉ hiển thị.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.

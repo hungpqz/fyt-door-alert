@@ -90,6 +90,11 @@ class Settings(context: Context) {
     private val _airConfirmed = MutableStateFlow(sp.getStringSet(K_AIR_OK, emptySet())!!.toSet())
     /** Các bài thử điều hòa (AirTests id) người dùng đã xác nhận "hoạt động". Xiaozhi chỉ dùng các lệnh này. */
     val airConfirmed: StateFlow<Set<String>> = _airConfirmed
+    /** Cách gửi phím điều hòa (AirSend.name) đã chạy được; Xiaozhi dùng cách này. */
+    var airSend: String?
+        get() = sp.getString(K_AIR_SEND, null)
+        set(v) { sp.edit().putString(K_AIR_SEND, v).apply() }
+
     fun setAirConfirmed(id: String, ok: Boolean) {
         val n = if (ok) _airConfirmed.value + id else _airConfirmed.value - id
         sp.edit().putStringSet(K_AIR_OK, n).apply()
@@ -118,5 +123,6 @@ class Settings(context: Context) {
         const val K_DUCK = "duck_music"
         const val K_AIR_CONTROL = "air_control"
         const val K_AIR_OK = "air_confirmed"
+        const val K_AIR_SEND = "air_send"
     }
 }

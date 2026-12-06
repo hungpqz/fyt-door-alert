@@ -177,8 +177,8 @@ fun AssistantScreen(go: (Screen) -> Unit) {
         }
 
         SectionTitle("Điều hòa")
-        Text("Chưa chỉnh được bằng giọng nói. Đã đọc được trạng thái điều hòa; hãy vào Cài đặt → " +
-            "\"Cho phép gửi lệnh điều hòa\" và thử từng lệnh. Sau khi các lệnh được xác nhận, Xiaozhi mới dùng chúng.", color = Color.Gray)
+        Text("Xiaozhi chỉnh được điều hòa (nhiệt độ, quạt, AC, gió trong/ngoài…) khi công tắc \"Cho phép gửi lệnh điều hòa\" " +
+            "trong Cài đặt đang bật, và CHỈ với các lệnh anh đã thử và xác nhận \"có hoạt động\" ở đó.", color = Color.Gray)
 
         SectionTitle("Nâng cao")
         var ota by remember { mutableStateOf(prefs.otaUrl) }

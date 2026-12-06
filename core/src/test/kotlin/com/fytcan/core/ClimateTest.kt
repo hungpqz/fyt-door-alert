@@ -60,6 +60,13 @@ class ClimateTest {
         assertTrue(AirKeys.press(AirKeys.FAN_UP).contentEquals(intArrayOf(172, 30)))
         assertTrue(AirKeys.release().contentEquals(intArrayOf(172, 0)))
         assertTrue(runCatching { AirKeys.press(99) }.isFailure)
+        for (v in AirSend.entries) assertTrue(v.steps(AirKeys.FAN_UP).all { AirKeys.isValid(it.first) })
+        assertEquals(1, AirSend.PRESS_ONLY.steps(AirKeys.FAN_UP).size)
+        assertTrue(AirSend.KEY_STATE.steps(AirKeys.AC)[1].first.contentEquals(intArrayOf(172, 2, 0)))
+        assertFalse(AirKeys.isValid(intArrayOf(163, 2)))
+        assertFalse(AirKeys.isValid(intArrayOf(172, 99)))
+        assertEquals(AirSend.PRESS_RELEASE, AirSend.parse(null))
+        assertEquals(AirSend.LONG_PRESS, AirSend.parse("LONG_PRESS"))
     }
 
     @Test fun airTests() {

@@ -20,14 +20,28 @@ import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
 import com.fytcan.dooralert.obd.ObdManager
 import kotlin.math.roundToInt
+import com.fytcan.core.AirSend
+import com.fytcan.core.AirTests
+import com.fytcan.core.Climate
+import com.fytcan.core.RaiseFrame
+import com.fytcan.core.assistant.ClimatePlan
+import com.fytcan.dooralert.bridge.AirControl
+import com.fytcan.dooralert.bridge.SyuBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Chạy lệnh của trợ lý bằng intent Android (mở app từ nền được vì app có quyền overlay).
- * KHÔNG gửi gì xuống CAN. Câu trả về là gợi ý để AI nói lại với người dùng.
+ * Không gửi gì xuống CAN, trừ phím điều hòa đã được người dùng xác nhận (qua AirControl, sau công tắc).
+ * Câu trả về là gợi ý để AI nói lại với người dùng.
  */
 class CarToolExecutor(private val ctx: Context) {
     private val prefs = AssistantPrefs.get(ctx)
     private val am = ctx.getSystemService(AudioManager::class.java)
+    private val airScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun execute(cmd: CarCommand): ToolResult {
         Log.i(TAG, "lệnh: $cmd")
@@ -48,10 +62,41 @@ class CarToolExecutor(private val ctx: Context) {
             is CarCommand.OpenYoutube -> youtube(cmd.query)
             is CarCommand.OpenApp -> openApp(cmd.name)
             is CarCommand.CarStatus -> ToolResult(carStatus())
-            is CarCommand.Climate -> ToolResult(
-                "Xe chưa hỗ trợ chỉnh điều hòa bằng giọng nói (đang chờ xác định mã điều hòa của hộp CAN). " +
-                    "Hãy nói người dùng chỉnh trên bảng điều hòa.", true)
+            is CarCommand.Climate -> climate(cmd.request)
         }
+    }
+
+    /**
+     * Điều hòa: chỉ khi công tắc gửi lệnh điều hòa bật VÀ mọi lệnh cần dùng đã được người dùng xác nhận
+     * trong Cài đặt (bài thử). Bấm phím chạy nền, cách gửi = cách đã xác nhận.
+     */
+    private fun climate(request: String): ToolResult {
+        val settings = Graph.settings(ctx)
+        val board = Graph.board(ctx)
+        val now = board.frame(RaiseFrame.CMD_AIR)?.let { Climate.decode(it.first.data) }
+        val status = now?.let { " Hiện tại: ${AirTests.describe(it)}." } ?: ""
+        if (!settings.airControl.value) return ToolResult(
+            "Chưa bật quyền chỉnh điều hòa (Cài đặt → Cho phép gửi lệnh điều hòa).$status", true)
+        val plan = ClimatePlan.plan(request, now).getOrElse { return ToolResult((it.message ?: "Không hiểu yêu cầu điều hòa.") + status, true) }
+        val missing = ClimatePlan.unconfirmed(plan, settings.airConfirmed.value)
+        if (missing.isNotEmpty()) return ToolResult(
+            "Lệnh điều hòa này chưa được xác nhận chạy được trên xe (" +
+                missing.joinToString(", ") { AirTests.byId(it)?.title ?: it } +
+                "). Hãy thử trong Cài đặt của DoorAlert trước.$status", true)
+        if (plan.steps.isEmpty()) return ToolResult(plan.say + "." + status)
+        val how = AirSend.parse(settings.airSend)
+        val bridge = Graph.source(ctx) as? SyuBridge
+        airScope.launch {
+            for (st in plan.steps) {
+                val key = AirTests.byId(st.testId)?.key ?: continue
+                repeat(st.times) {
+                    val r = AirControl.press(bridge, settings.airControl.value, key, how)
+                    if (r is AirControl.Result.Refused) { Log.w(TAG, "điều hòa: ${r.why}"); return@launch }
+                    delay(350)
+                }
+            }
+        }
+        return ToolResult(plan.say + "." + status)
     }
 
     private fun playSong(q: String): ToolResult {

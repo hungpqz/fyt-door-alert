@@ -83,7 +83,8 @@ object CarTools {
             props = emptyMap()))
         add(tool(CLIMATE,
             "Air conditioner / temperature requests, including implied ones like 'hôm nay nóng quá' or 'lạnh quá'. " +
-                "Call it so the app can tell the user what is supported.",
+                "Can change temperature (0.5 °C steps), fan level, AC, fresh/recirculated air, defrost, airflow, power, " +
+                "but only controls the user has confirmed in the app; otherwise the result explains why.",
             props = mapOf("request" to str("What the user wants, e.g. 'giảm 2 độ', 'bật điều hòa'")), required = listOf("request")))
     }
 

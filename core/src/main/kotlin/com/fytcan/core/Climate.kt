@@ -63,8 +63,9 @@ object Climate {
 /**
  * Lệnh "bấm phím" điều hòa gửi xuống hộp Raise Ford qua com.syu.ms module 7:
  * cmd(CMD_CODE, [KEY_GROUP, phím]) rồi sau RELEASE_DELAY_MS gửi cmd(CMD_CODE, [KEY_GROUP, 0]) (nhả phím).
- * Lấy từ thông tin màn điều hòa Raise Ford của app gốc com.syu.canbus (Mondeo); chưa biết hộp Fiesta
- * có nhận hay không, nên trong app chỉ dùng qua nút thử, sau công tắc mặc định TẮT.
+ * Lấy từ thông tin màn điều hòa Raise Ford của app gốc com.syu.canbus (Mondeo). Trong app gốc, cmd(1, [x, …])
+ * của module canbus = gửi khung Raise lệnh x xuống hộp (0xA3 cài đặt xe, 0xAC = 172 phím điều hòa).
+ * Lần thử đầu trên Fiesta (b24) chưa thấy chạy, nên có nhiều cách gửi (AirSend) để thử.
  */
 object AirKeys {
     const val CMD_CODE = 1
@@ -100,6 +101,33 @@ object AirKeys {
     }
 
     fun release(): IntArray = intArrayOf(KEY_GROUP, 0)
+
+    /** Kiểm một mảng lệnh có đúng dạng phím điều hòa không (chặn mọi thứ khác). */
+    fun isValid(ints: IntArray): Boolean = ints.size in 2..3 && ints[0] == KEY_GROUP &&
+        (ints[1] == 0 || ints[1] in ALLOWED) && (ints.size == 2 || ints[2] in 0..1)
+}
+
+/** Cách gửi một lần bấm phím điều hòa: danh sách (mảng lệnh, chờ ms sau khi gửi). */
+enum class AirSend(val label: String) {
+    PRESS_RELEASE("A: bấm rồi nhả (như app gốc)"),
+    PRESS_ONLY("B: chỉ bấm, không nhả"),
+    KEY_STATE("C: phím + trạng thái 1/0"),
+    LONG_PRESS("D: giữ 0,5 s rồi nhả");
+
+    fun steps(key: Int): List<Pair<IntArray, Long>> {
+        val k = AirKeys.press(key)
+        return when (this) {
+            PRESS_RELEASE -> listOf(k to AirKeys.RELEASE_DELAY_MS, AirKeys.release() to 0L)
+            PRESS_ONLY -> listOf(k to 0L)
+            KEY_STATE -> listOf(intArrayOf(AirKeys.KEY_GROUP, key, 1) to AirKeys.RELEASE_DELAY_MS,
+                intArrayOf(AirKeys.KEY_GROUP, key, 0) to 0L)
+            LONG_PRESS -> listOf(k to 500L, AirKeys.release() to 0L)
+        }
+    }
+
+    companion object {
+        fun parse(s: String?): AirSend = entries.firstOrNull { it.name == s } ?: PRESS_RELEASE
+    }
 }
 
 /**
