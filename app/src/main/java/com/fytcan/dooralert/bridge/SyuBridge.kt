@@ -187,6 +187,9 @@ class SyuBridge(private val context: Context) : CanSource {
         }
     }
 
+    /** Toolkit hiện tại (đã kiểm DESCRIPTOR), chỉ để AirControl lấy module 7. null khi chưa kết nối. */
+    internal fun toolkitBinder(): IBinder? = toolkit
+
     private fun module(id: Int): ReadOnlySyuModule? = synchronized(modules) {
         if (id in modules) return modules[id]
         val tk = toolkit ?: return null

@@ -89,7 +89,7 @@ private val AssistantBar = 84.dp
 
 /**
  * Màn chính: dashboard số liệu xe từ OBD2 (ELM327) và CAN (hộp Raise), chỉ đọc.
- * Vòng tua chỉ có qua OBD (Raise không gửi). Nhiệt độ trong xe / điều hòa chờ mã từ log checklist.
+ * Vòng tua chỉ có qua OBD (Raise không gửi). Điều hòa giải mã từ khung Raise 0x21 (chỉ hiển thị).
  */
 @Composable
 fun DashboardScreen(go: (Screen) -> Unit) {
@@ -364,17 +364,18 @@ private fun SidePanel(d: DashData, go: (Screen) -> Unit, modifier: Modifier) {
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile("Ngoài trời", d.outside, "%.0f", "°C", null, Modifier.weight(1f), hint = "cần OBD2")
-            AirCard(d.air, { go(Screen.AirProbe) }, Modifier.weight(2f))
+            AirCard(d.air, d.voltage?.stale == true, { go(Screen.AirProbe) }, Modifier.weight(2f))
         }
     }
 }
 
 /**
- * Ô điều hòa: hộp Raise có gửi khung AC (0x21) thì hiện byte thô và lúc đổi gần nhất; khi log
- * checklist xác định được byte nào là nhiệt độ thì ô này sẽ hiện số độ (và sau đó nút chỉnh).
+ * Ô điều hòa (chỉ hiển thị, không điều khiển): giải mã khung Raise 0x21 thành nhiệt độ, quạt,
+ * AC, gió trong/ngoài, hướng thổi. Số tô vàng khi mất kết nối CAN. Chạm để mở bài Dò mã điều hòa.
  */
 @Composable
-private fun AirCard(air: AirFrame?, openLog: () -> Unit, modifier: Modifier) {
+private fun AirCard(air: AirFrame?, stale: Boolean, openLog: () -> Unit, modifier: Modifier) {
+    val st = air?.let { com.fytcan.core.Climate.decode(it.data) }
     Column(
         modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Panel)
             .border(1.dp, PanelEdge, RoundedCornerShape(18.dp)).clickable(onClick = openLog)
@@ -382,14 +383,21 @@ private fun AirCard(air: AirFrame?, openLog: () -> Unit, modifier: Modifier) {
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text("ĐIỀU HÒA", color = TextLo, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-        if (air == null) {
-            Text("Chưa nhận dữ liệu AC từ hộp Raise", color = TextHi, fontSize = 15.sp, maxLines = 2)
-            Text("Chạm vào đây để chạy bài Dò mã điều hòa (khoảng 2 phút)", color = Stale, fontSize = 11.sp, maxLines = 2)
+        if (st == null) {
+            Text("Chưa nhận dữ liệu điều hòa từ hộp Raise", color = TextHi, fontSize = 15.sp, maxLines = 2)
+            Text("Bật máy và điều hòa để hiện nhiệt độ, quạt", color = TextLo, fontSize = 11.sp, maxLines = 2)
         } else {
-            Text(air.data.joinToString(" ") { "%02X".format(it) }, color = TextHi, fontSize = 18.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("Khung AC thô · đổi ${com.fytcan.core.SignalBoard.ago(air.ageMs)} · chạm để dò mã chính xác",
-                color = TextLo, fontSize = 11.sp, maxLines = 2)
+            val c = if (stale) Stale else TextHi
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(if (st.power) com.fytcan.core.Climate.tempText(st.tempLeft) else "TẮT", color = c,
+                    fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                if (st.power) {
+                    Text(" °C", color = TextLo, fontSize = 14.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Quạt ${st.fan}", color = c, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(st.summary(), color = TextLo, fontSize = 12.sp, maxLines = 2)
         }
     }
 }

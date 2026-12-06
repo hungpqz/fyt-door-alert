@@ -173,6 +173,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
         SectionTitle("Ghi log, debug & hiệu chỉnh")
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
         Button(onClick = { go(Screen.AirProbe) }, Modifier.fillMaxWidth()) { Text("❄ Dò mã điều hòa (nhiệt độ, quạt, bật/tắt AC)") }
+        AirControlCard()
         OutlinedButton(onClick = { go(Screen.Debug) }, Modifier.fillMaxWidth()) { Text("Debug CAN: xem mọi mã") }
         OutlinedButton(onClick = { go(Screen.Doors) }, Modifier.fillMaxWidth()) { Text("Cửa & hiệu chỉnh mã") }
         OutlinedButton(onClick = { go(Screen.Wizard) }, Modifier.fillMaxWidth()) { Text("Wizard dò cửa 3/3 (khi mặc định sai)") }

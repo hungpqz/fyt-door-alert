@@ -14,7 +14,8 @@ import android.os.IBinder
  *   1. Service com.syu.ms/app.ToolkitService phải tồn tại.
  *   2. DESCRIPTOR của toolkit và của từng module phải đúng như dưới (hỏi INTERFACE_TRANSACTION).
  *   3. Chỉ gọi getRemoteModule, register, unregister (đúng như app gốc com.syu.canbus).
- *      Số của cmd (ghi lệnh) không hề có trong code.
+ *      NGOẠI LỆ duy nhất người dùng đã duyệt (2026-12-05): phím điều hòa qua AirControl
+ *      (TX_CMD, chỉ module 7, chỉ mã AirKeys.CMD_CODE với phím trong AirKeys.ALLOWED, sau công tắc mặc định TẮT).
  * Có thể tắt kết nối trong màn Cài đặt (chuyển sang phát lại log).
  * Kết quả đối chiếu trên máy thật ghi vào docs/device/README.md.
  */
@@ -30,8 +31,11 @@ object SyuIpcSpec {
     /** IRemoteToolkit.getRemoteModule(int) */
     const val TX_GET_REMOTE_MODULE = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
 
-    // IRemoteModule: cmd = 1 (GHI LỆNH, KHÔNG BAO GIỜ GỌI, cố ý không khai báo ở đây),
-    // get = 2, register = 3, unregister = 4.
+    // IRemoteModule: cmd = 1, get = 2, register = 3, unregister = 4.
+    /** IRemoteModule.cmd: GHI LỆNH. Chỉ AirControl được dùng, và chỉ cho phím điều hòa. */
+    const val TX_CMD = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
+    /** Module duy nhất được gửi lệnh (canbus). */
+    const val AIR_MODULE = 7
     const val TX_GET = IBinder.FIRST_CALL_TRANSACTION + 1 // = 2
     const val TX_REGISTER = IBinder.FIRST_CALL_TRANSACTION + 2 // = 3
     const val TX_UNREGISTER = IBinder.FIRST_CALL_TRANSACTION + 3 // = 4

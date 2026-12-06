@@ -103,7 +103,7 @@ class SignalBoard(
             k != null && nowMs - lastKeyAt < freshMs,
         )
         frames[RaiseFrame.CMD_BODY]?.let { out += Line("Thân xe 0x24", it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
-        frames[RaiseFrame.CMD_AIR]?.let { out += Line("Điều hòa? 0x21", it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
+        frames[RaiseFrame.CMD_AIR]?.let { out += Line("Điều hòa", Climate.decode(it.data)?.let { s -> AirTests.describe(s) } ?: it.data.joinToString(" ") { b -> "%02X".format(b) }, freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_REAR_PARK]?.let { out += Line("Cảm biến lùi", it.data.joinToString(";"), freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_FRONT_PARK]?.let { out += Line("Cảm biến trước", it.data.joinToString(";"), freshCmd(it.cmd)) }
         frames[RaiseFrame.CMD_STEER]?.let { out += Line("Vô lăng?", it.data.joinToString(";"), freshCmd(it.cmd)) }

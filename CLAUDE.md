@@ -8,8 +8,10 @@ Cảnh báo cửa/cốp/capo mở bằng overlay + âm báo lặp cho tới khi 
 Có màn Debug CAN và màn chẩn đoán phần cứng.
 
 ## Luật bắt buộc
-- CHỈ ĐỌC. Không bao giờ gọi IRemoteModule.cmd, không ghi vào cổng serial.
+- CHỈ ĐỌC. Không gọi IRemoteModule.cmd, không ghi vào cổng serial.
   Mọi truy cập com.syu.ms đi qua ReadOnlySyuModule. Không thêm hàm gửi lệnh vào CanSource.
+  Ngoại lệ DUY NHẤT: bridge/AirControl gửi phím điều hòa (AirKeys.ALLOWED, module 7, cmd 1 [172, phím]),
+  chỉ khi công tắc "Cho phép gửi lệnh điều hòa" bật (mặc định tắt). Không mở rộng sang lệnh khác.
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
@@ -19,7 +21,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   bộ ELM và yêu cầu ĐỌC mode 01 (và sau này 03 đọc lỗi). Xóa lỗi (mode 04) chỉ khi người dùng bấm, có xác nhận.
 - Trợ lý Xiaozhi (app/.../assistant, core/.../assistant) chỉ dùng intent Android + mạng, không chạm CAN.
   Ngoại lệ người dùng đã duyệt (2026-12-05): RIÊNG lệnh điều hòa (tăng/giảm nhiệt độ, bật/tắt AC) được ghi
-  xuống hộp CAN, sau công tắc mặc định TẮT, và chỉ làm sau khi log checklist xác định được mã AC. Chưa làm.
+  xuống hộp CAN, sau công tắc mặc định TẮT. Mã đọc đã xác định (core/Climate.kt). Bước hiện tại: thử từng
+  lệnh trong Cài đặt (AirControlCard, hỏi "có hoạt động không", tự trả lại trạng thái cũ). Xiaozhi chỉ được
+  dùng các lệnh đã xác nhận (Settings.airConfirmed), làm SAU khi người dùng thử xong. Dashboard chỉ hiển thị.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
@@ -33,11 +37,11 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Defaults (+ migrate schema), DoorStateTracker, AlertStateMachine (chống nháy 1,5 s / 1 s, mute 60 s, bíp dồn
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
-               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa),
+               KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Climate (giải mã 0x21, AirKeys, AirTests),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
-- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder,
+- app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder, AirControl (phím điều hòa),
                      SyuBridge (kiểm an toàn, bind, linkToDeath, bind lại, đếm tham chiếu mã), FakeSyuSource
 - app/ .../profile/  ProfileRepository + ProfileJson (door_profile.json, StateFlow)
 - app/ .../alert/    DoorAlertService, OverlayController, CarTopView, Beeper, BootReceiver,

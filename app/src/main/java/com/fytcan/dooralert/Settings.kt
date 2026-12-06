@@ -82,6 +82,20 @@ class Settings(context: Context) {
         _panelEnabled.value = v
     }
 
+    private val _airControl = MutableStateFlow(sp.getBoolean(K_AIR_CONTROL, false))
+    /** Cho phép gửi lệnh điều hòa xuống hộp CAN (ngoại lệ duy nhất của luật chỉ đọc). Mặc định TẮT. */
+    val airControl: StateFlow<Boolean> = _airControl
+    fun setAirControl(v: Boolean) { sp.edit().putBoolean(K_AIR_CONTROL, v).apply(); _airControl.value = v }
+
+    private val _airConfirmed = MutableStateFlow(sp.getStringSet(K_AIR_OK, emptySet())!!.toSet())
+    /** Các bài thử điều hòa (AirTests id) người dùng đã xác nhận "hoạt động". Xiaozhi chỉ dùng các lệnh này. */
+    val airConfirmed: StateFlow<Set<String>> = _airConfirmed
+    fun setAirConfirmed(id: String, ok: Boolean) {
+        val n = if (ok) _airConfirmed.value + id else _airConfirmed.value - id
+        sp.edit().putStringSet(K_AIR_OK, n).apply()
+        _airConfirmed.value = n
+    }
+
     fun setAlertEnabled(v: Boolean) {
         sp.edit().putBoolean(K_ALERT, v).apply()
         _alertEnabled.value = v
@@ -102,5 +116,7 @@ class Settings(context: Context) {
         const val K_VOLT_OVERLAY = "volt_overlay"
         const val K_VOLT_POS = "volt_pos"
         const val K_DUCK = "duck_music"
+        const val K_AIR_CONTROL = "air_control"
+        const val K_AIR_OK = "air_confirmed"
     }
 }
