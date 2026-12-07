@@ -169,6 +169,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
         Button(onClick = { go(Screen.Obd) }, Modifier.fillMaxWidth()) { Text("OBD2: thông số động cơ + widget màn hình chính") }
         Button(onClick = { go(Screen.Assistant) }, Modifier.fillMaxWidth()) { Text("🎤 Trợ lý giọng nói Xiaozhi") }
         Button(onClick = { go(Screen.KeyMap) }, Modifier.fillMaxWidth()) { Text("Gán phím xe (bàn phím số, nút táp lô…)") }
+        BluetoothCard()
 
         SectionTitle("Ghi log, debug & hiệu chỉnh")
         Button(onClick = { go(Screen.Log) }, Modifier.fillMaxWidth()) { Text("Ghi log theo checklist hành động") }
