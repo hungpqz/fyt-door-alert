@@ -94,6 +94,7 @@ import com.fytcan.dooralert.assistant.AssistantPrefs
 import com.fytcan.dooralert.assistant.AssistantService
 import com.fytcan.dooralert.launcher.AppEntry
 import com.fytcan.dooralert.launcher.Apps
+import com.fytcan.dooralert.launcher.FiestaTop
 import com.fytcan.dooralert.launcher.FuelMonitor
 import com.fytcan.dooralert.launcher.GpsSpeed
 import com.fytcan.dooralert.launcher.LIcons
@@ -405,7 +406,7 @@ private fun CarCard(d: DashData, modifier: Modifier) {
         }
         Text(if (d.reverse) "R · Số lùi" else d.speedSource?.let { "Tốc độ · $it" } ?: "Chưa có tốc độ (OBD / GPS)",
             color = if (d.reverse) LStale else LLo, fontSize = if (d.reverse) 14.sp else 12.sp, fontWeight = FontWeight.Bold)
-        CarTop(open, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
+        FiestaTop(open, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
         val msg = when {
             open.isEmpty() -> "Tất cả cửa đã đóng"
             open.size == 1 -> "${open.first().labelVi} đang mở"
