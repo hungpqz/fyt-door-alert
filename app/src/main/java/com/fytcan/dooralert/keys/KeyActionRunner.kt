@@ -56,6 +56,11 @@ object KeyActionRunner {
                 KeyAction.NAV_HOME -> Nav.toPlace(ctx, SavedPlace.HOME)
                 KeyAction.NAV_WORK -> Nav.toPlace(ctx, SavedPlace.WORK)
                 KeyAction.FIND_GAS -> Nav.findGas(ctx)
+                KeyAction.TOGGLE_PANEL -> {
+                    val s = Graph.settings(ctx)
+                    s.setPanelEnabled(!s.panelEnabled.value)
+                    if (s.panelEnabled.value) MonitorService.start(ctx)
+                }
             }
         }.onFailure {
             Log.e("DoorAlert", "Không chạy được ${b.action}", it)
