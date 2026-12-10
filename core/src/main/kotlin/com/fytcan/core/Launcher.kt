@@ -123,7 +123,7 @@ object Dock {
 }
 
 /** Loại ô trong lưới widget. */
-enum class CellKind { APP_WIDGET, NAV_SHORTCUTS, MUSIC_HINT }
+enum class CellKind { APP_WIDGET, NAV_SHORTCUTS, MUSIC_HINT, MAPS_HINT }
 
 /** Một widget đặt trên lưới: [id] là appWidgetId với APP_WIDGET, số âm với ô có sẵn của DoorAlert. */
 data class WidgetCell(val kind: CellKind, val id: Int, val x: Int, val y: Int, val w: Int, val h: Int) {
@@ -173,6 +173,13 @@ class WidgetGrid(val cols: Int = COLS, val rows: Int = ROWS, cells: List<WidgetC
 
     fun remove(id: Int) { cells = cells.filter { it.id != id } }
 
+    /** Đặt một ô có sẵn vào đúng chỗ của nó nếu còn trống (dùng khi thêm ô mặc định mới cho người đã có lưới). */
+    fun addIfFree(c: WidgetCell): Boolean {
+        if (cells.any { it.id == c.id } || !free(c)) return false
+        cells = cells + c
+        return true
+    }
+
     /** Dời / đổi cỡ: chỉ nhận khi vẫn trong lưới và không đè ô khác. */
     fun change(id: Int, dx: Int = 0, dy: Int = 0, dw: Int = 0, dh: Int = 0): Boolean {
         val c = cells.firstOrNull { it.id == id } ?: return false
@@ -189,11 +196,14 @@ class WidgetGrid(val cols: Int = COLS, val rows: Int = ROWS, cells: List<WidgetC
         const val ROWS = 3
         const val NAV_ID = -1
         const val MUSIC_HINT_ID = -2
+        const val MAPS_HINT_ID = -3
+        val MAPS_HINT = WidgetCell(CellKind.MAPS_HINT, MAPS_HINT_ID, 2, 1, 2, 2)
 
-        /** Bản nháp: nhạc một dòng trên cùng, lối tắt dẫn đường 2×2, còn trống 2×2. */
+        /** Bản nháp: nhạc một dòng trên cùng, lối tắt dẫn đường 2×2, bên phải là chỗ widget Google Maps 2×2. */
         val DEFAULT = listOf(
             WidgetCell(CellKind.MUSIC_HINT, MUSIC_HINT_ID, 0, 0, 4, 1),
             WidgetCell(CellKind.NAV_SHORTCUTS, NAV_ID, 0, 1, 2, 2),
+            MAPS_HINT,
         )
 
         fun decode(s: String?): WidgetGrid =

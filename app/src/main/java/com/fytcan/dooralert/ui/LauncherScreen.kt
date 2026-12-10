@@ -480,6 +480,13 @@ private fun WidgetArea(edit: Boolean, modifier: Modifier) {
             .minByOrNull { it.minHeight }
         if (ytm == null) picker = true else addProvider(ytm, replace)
     }
+    // Widget Google Maps: ưu tiên loại không cần cấu hình (Giao thông lân cận), rồi loại to nhất.
+    fun addMaps(replace: Int?) {
+        val maps = mgr.installedProviders.filter { it.provider.packageName == Dock.MAPS }
+            .sortedWith(compareBy<AppWidgetProviderInfo>({ it.configure != null }, { -(it.minWidth * it.minHeight) }))
+            .firstOrNull()
+        if (maps == null) picker = true else addProvider(maps, replace)
+    }
 
     BoxWithConstraints(modifier) {
         val gap = 16.dp
@@ -503,6 +510,7 @@ private fun WidgetArea(edit: Boolean, modifier: Modifier) {
                     CellKind.APP_WIDGET -> HostedWidget(c.id, span(c.w, cw), span(c.h, ch))
                     CellKind.NAV_SHORTCUTS -> NavShortcuts(Modifier.fillMaxSize())
                     CellKind.MUSIC_HINT -> MusicHint(Modifier.fillMaxSize()) { addYtMusic(c.id) }
+                    CellKind.MAPS_HINT -> MapsHint(Modifier.fillMaxSize()) { addMaps(c.id) }
                 }
                 if (edit) EditOverlay(c, grid) { g -> prefs.saveGrid(g) ; if (c.kind == CellKind.APP_WIDGET && g.cells.none { it.id == c.id }) host.deleteAppWidgetId(c.id) }
             }
@@ -559,6 +567,20 @@ private fun MusicHint(modifier: Modifier, onClick: () -> Unit) {
             Text("Chạm để đặt widget YouTube Music", color = Color(0xFFFDF2F8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text("Máy sẽ hỏi cho phép tạo widget một lần", color = Color(0xFFF9A8D4), fontSize = 14.sp)
         }
+    }
+}
+
+@Composable
+private fun MapsHint(modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF10251E))
+            .border(1.dp, Color(0xFF1F4D3D), RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(LIcons.Nav, null, tint = LOk, modifier = Modifier.size(44.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("Chạm để đặt widget Google Maps", color = Color(0xFFD1FAE5), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Máy sẽ hỏi cho phép tạo widget một lần", color = Color(0xFF6EE7B7), fontSize = 13.sp)
     }
 }
 
@@ -720,7 +742,6 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
                     .clickable { AssistantService.talk(ctx) },
                 contentAlignment = Alignment.Center,
             ) { Icon(LIcons.Mic, "Xiaozhi", tint = LBg, modifier = Modifier.size(38.dp)) }
-            Text("Xiaozhi", color = Color(0xFF67E8F9), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             for (i in 4 until Dock.SIZE) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })

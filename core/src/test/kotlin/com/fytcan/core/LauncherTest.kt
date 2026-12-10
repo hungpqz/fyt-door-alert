@@ -70,12 +70,20 @@ class LauncherTest {
 
     @Test fun gridDefaultAndAdd() {
         val g = WidgetGrid()
-        assertEquals(2, g.cells.size)
-        // Chỗ trống còn lại: cột 2–3, hàng 1–2.
+        assertEquals(3, g.cells.size)
+        assertNull(g.add(CellKind.APP_WIDGET, 8, 1, 1))     // mặc định đã kín
+        // Thay ô gợi ý Maps bằng widget Maps thật cùng chỗ.
+        g.remove(WidgetGrid.MAPS_HINT_ID)
         val c = g.add(CellKind.APP_WIDGET, 7, 2, 2)!!
         assertEquals(2 to 1, c.x to c.y)
-        // Hết chỗ.
-        assertNull(g.add(CellKind.APP_WIDGET, 8, 1, 1))
+    }
+
+    @Test fun mapsHintAddedOnlyWhenFree() {
+        val old = WidgetGrid(cells = WidgetGrid.DEFAULT.take(2))
+        assertTrue(old.addIfFree(WidgetGrid.MAPS_HINT))
+        assertFalse(old.addIfFree(WidgetGrid.MAPS_HINT))      // đã có
+        val busy = WidgetGrid(cells = listOf(WidgetCell(CellKind.APP_WIDGET, 9, 3, 2, 1, 1)))
+        assertFalse(busy.addIfFree(WidgetGrid.MAPS_HINT))     // chỗ đã có widget khác
     }
 
     @Test fun gridShrinksToFit() {
@@ -87,6 +95,8 @@ class LauncherTest {
     @Test fun gridMoveAndResizeRejectOverlap() {
         val g = WidgetGrid()
         assertFalse(g.change(WidgetGrid.NAV_ID, dy = -1))          // đè ô nhạc
+        assertFalse(g.change(WidgetGrid.NAV_ID, dx = 2))           // đè ô Maps
+        g.remove(WidgetGrid.MAPS_HINT_ID)
         assertTrue(g.change(WidgetGrid.NAV_ID, dx = 2))            // sang phải
         assertFalse(g.change(WidgetGrid.NAV_ID, dx = 1))           // ra ngoài lưới
         assertTrue(g.change(WidgetGrid.NAV_ID, dw = -1, dh = -1))

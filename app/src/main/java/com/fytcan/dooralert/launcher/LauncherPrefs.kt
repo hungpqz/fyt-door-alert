@@ -21,7 +21,19 @@ class LauncherPrefs private constructor(ctx: Context) {
     fun resetDock() { sp.edit().remove(K_DOCK).apply(); _dock.value = Dock.DEFAULT }
 
     /** Chuỗi lưới widget (WidgetGrid.encode). */
-    private val _grid = MutableStateFlow(sp.getString(K_GRID, null))
+    private val _grid = MutableStateFlow(migrateGrid(sp.getString(K_GRID, null)))
+
+    /** Người đã có lưới từ bản trước: thêm một lần ô Google Maps vào chỗ trống bên phải (nếu còn trống). */
+    private fun migrateGrid(saved: String?): String? {
+        if (sp.getBoolean(K_MAPS_V1, false)) return saved
+        var out = saved
+        if (saved != null) {
+            val g = WidgetGrid.decode(saved)
+            if (g.addIfFree(WidgetGrid.MAPS_HINT)) out = g.encode()
+        }
+        sp.edit().putString(K_GRID, out).putBoolean(K_MAPS_V1, true).apply()
+        return out
+    }
     val gridText: StateFlow<String?> = _grid
     fun grid(): WidgetGrid = WidgetGrid.decode(_grid.value)
     fun saveGrid(g: WidgetGrid) { val s = g.encode(); sp.edit().putString(K_GRID, s).apply(); _grid.value = s }
@@ -44,6 +56,7 @@ class LauncherPrefs private constructor(ctx: Context) {
     companion object {
         private const val K_DOCK = "dock"
         private const val K_GRID = "grid"
+        private const val K_MAPS_V1 = "grid_maps_v1"
         private const val K_NIGHT_AUTO = "night_auto_min"
         private const val K_NIGHT_BRIGHT = "night_brightness"
         private const val K_FUEL_VOICE = "fuel_voice"
