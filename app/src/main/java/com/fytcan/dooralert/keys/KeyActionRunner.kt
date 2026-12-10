@@ -12,6 +12,9 @@ import com.fytcan.core.KeyBinding
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
 import com.fytcan.dooralert.alert.MonitorService
+import com.fytcan.core.assistant.SavedPlace
+import com.fytcan.dooralert.launcher.LauncherBus
+import com.fytcan.dooralert.launcher.Nav
 
 /**
  * Chạy chức năng đã gán cho phím xe, hoàn toàn phía Android (không gửi lệnh xuống CAN).
@@ -40,22 +43,31 @@ object KeyActionRunner {
                 KeyAction.MUTE_DOOR_ALERT -> DoorAlertService.mute(ctx)
                 KeyAction.XIAOZHI -> com.fytcan.dooralert.assistant.AssistantService.talk(ctx)
                 KeyAction.NIGHT_MODE -> {
-                    val bus = com.fytcan.dooralert.launcher.LauncherBus.night
+                    val bus = LauncherBus.night
                     bus.value = !bus.value
                     // Bật màn tối thì đưa màn HOME (DoorAlert) lên trước.
-                    if (bus.value) ctx.startActivity(Intent(ctx, com.fytcan.dooralert.ui.MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    if (bus.value) Nav.showHome(ctx)
                 }
-                KeyAction.TOGGLE_PANEL -> {
-                    val s = Graph.settings(ctx)
-                    s.setPanelEnabled(!s.panelEnabled.value)
-                    if (s.panelEnabled.value) MonitorService.start(ctx)
-                }
+                KeyAction.ALL_APPS -> { LauncherBus.drawer.value = true; home(ctx) }
+                KeyAction.EDIT_HOME -> { LauncherBus.edit.value = true; home(ctx) }
+                KeyAction.LAUNCHER_SETTINGS -> { LauncherBus.goto.value = "LauncherSettings"; Nav.showHome(ctx) }
+                KeyAction.APP_SETTINGS -> { LauncherBus.goto.value = "Settings"; Nav.showHome(ctx) }
+                KeyAction.MUSIC_SEARCH -> { LauncherBus.musicSearch.value = true; home(ctx) }
+                KeyAction.NAV_HOME -> Nav.toPlace(ctx, SavedPlace.HOME)
+                KeyAction.NAV_WORK -> Nav.toPlace(ctx, SavedPlace.WORK)
+                KeyAction.FIND_GAS -> Nav.findGas(ctx)
             }
         }.onFailure {
             Log.e("DoorAlert", "Không chạy được ${b.action}", it)
             toast(ctx, "Phím ${b.code}: không chạy được ${b.action.labelVi}")
         }
+    }
+
+    /** Về màn chính của launcher (thoát màn tối nếu đang bật). */
+    private fun home(ctx: Context) {
+        LauncherBus.night.value = false
+        LauncherBus.goto.value = "Home"
+        Nav.showHome(ctx)
     }
 
     private fun mediaKey(am: AudioManager, code: Int) {

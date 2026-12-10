@@ -220,3 +220,19 @@ object NightAuto {
     fun shouldEnter(timeoutMin: Int, lastTouchMs: Long, nowMs: Long): Boolean =
         timeoutMin > 0 && nowMs - lastTouchMs >= timeoutMin * 60_000L
 }
+
+/** Widget có vừa vùng trên màn chính không (mọi số theo dp hệ thống). */
+object WidgetFit {
+    enum class Result(val labelVi: String) { FITS("vừa"), TOO_WIDE("quá rộng"), TOO_TALL("quá cao"), TOO_BIG("quá to") }
+
+    fun check(minW: Int, minH: Int, zoneW: Int, zoneH: Int): Result {
+        val w = minW > zoneW
+        val h = minH > zoneH
+        return when {
+            w && h -> Result.TOO_BIG
+            w -> Result.TOO_WIDE
+            h -> Result.TOO_TALL
+            else -> Result.FITS
+        }
+    }
+}

@@ -104,6 +104,8 @@ class MonitorService : Service() {
                     panel.hide(); voltOverlay.hide(); stopSelf(); break
                 }
                 if (showPanel) panel.update(board.lines(), session) else panel.hide()
+                // Phím có chức năng giữ lâu mà hộp không gửi khung nhả: chạy chức năng bấm.
+                if (!keyRepo.learning.value) mapper.flush(System.currentTimeMillis()).forEach { KeyActionRunner.run(this@MonitorService, it) }
                 updateVoltage(board.voltage())
                 delay(250)
             }

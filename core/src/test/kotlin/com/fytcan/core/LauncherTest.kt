@@ -119,4 +119,12 @@ class LauncherTest {
         assertFalse(NightAuto.shouldEnter(5, 0, 299_999))
         assertTrue(NightAuto.shouldEnter(5, 0, 300_000))
     }
+
+    @Test
+    fun widgetFit() {
+        assertEquals(WidgetFit.Result.FITS, WidgetFit.check(300, 200, 440, 400))
+        assertEquals(WidgetFit.Result.TOO_WIDE, WidgetFit.check(500, 200, 440, 400))
+        assertEquals(WidgetFit.Result.TOO_TALL, WidgetFit.check(300, 500, 440, 400))
+        assertEquals(WidgetFit.Result.TOO_BIG, WidgetFit.check(500, 500, 440, 400))
+    }
 }

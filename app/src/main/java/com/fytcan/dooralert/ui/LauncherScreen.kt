@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -85,8 +88,6 @@ import com.fytcan.core.Fuel
 import com.fytcan.core.FuelBand
 import com.fytcan.core.NightAuto
 import com.fytcan.core.RaiseFrame
-import com.fytcan.core.WidgetCell
-import com.fytcan.core.WidgetGrid
 import com.fytcan.core.assistant.SavedPlace
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
@@ -100,6 +101,7 @@ import com.fytcan.dooralert.launcher.GpsSpeed
 import com.fytcan.dooralert.launcher.LIcons
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.LauncherPrefs
+import com.fytcan.dooralert.launcher.Nav
 import com.fytcan.dooralert.launcher.Widgets
 import com.fytcan.dooralert.debug.LiveBoard
 import com.fytcan.dooralert.obd.ObdManager
@@ -187,6 +189,17 @@ private fun LauncherContent(go: (Screen) -> Unit) {
     var edit by remember { mutableStateOf(false) }
     var drawer by remember { mutableStateOf(false) }
     LaunchedEffect(editReq) { if (editReq) { edit = true; LauncherBus.edit.value = false } }
+    // Yêu cầu từ phím xe / trợ lý: mở ngăn app, hộp tìm bài, hỏi địa chỉ.
+    var askPlace by remember { mutableStateOf<SavedPlace?>(null) }
+    var musicSearch by remember { mutableStateOf(false) }
+    val drawerReq by LauncherBus.drawer.collectAsState()
+    val musicReq by LauncherBus.musicSearch.collectAsState()
+    val placeReq by LauncherBus.askPlace.collectAsState()
+    LaunchedEffect(drawerReq) { if (drawerReq) { drawer = true; LauncherBus.drawer.value = false } }
+    LaunchedEffect(musicReq) { if (musicReq) { musicSearch = true; LauncherBus.musicSearch.value = false } }
+    LaunchedEffect(placeReq) {
+        placeReq?.let { id -> askPlace = SavedPlace.entries.firstOrNull { it.id == id }; LauncherBus.askPlace.value = null }
+    }
 
     LaunchedEffect(Unit) {
         var n = 0
@@ -255,8 +268,9 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                CarCard(d, Modifier.width(360.dp).fillMaxHeight())
-                WidgetArea(edit, Modifier.weight(1f).fillMaxHeight())
+                CarCard(d, Modifier.width(290.dp).fillMaxHeight())
+                ZoneArea(edit, onAskPlace = { askPlace = it }, onSearch = { musicSearch = true },
+                    Modifier.weight(1f).fillMaxHeight())
             }
             DockBar(edit, onAllApps = { drawer = true })
         }
@@ -265,6 +279,8 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         }
         if (edit) EditBar(onDone = { edit = false }, Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 12.dp))
         if (drawer) AllAppsDrawer(onClose = { drawer = false })
+        askPlace?.let { p -> PlaceDialog(p, onClose = { askPlace = null }) }
+        if (musicSearch) MusicSearchDialog(onClose = { musicSearch = false })
         if (night) NightScreen(d, fuelPct, now, fuel.warning, onWake = {
             lastTouch = System.currentTimeMillis()
             LauncherBus.night.value = false
@@ -417,37 +433,41 @@ private fun CarCard(d: DashData, modifier: Modifier) {
     }
 }
 
-// ───────────────────────── Widget ─────────────────────────
+// ───────────────────────── Widget (bố cục 2: vùng bản đồ + vùng nhạc) ─────────────────────────
 
-private class PendingWidget(val id: Int, val info: AppWidgetProviderInfo, val replace: Int?)
+private class PendingWidget(val id: Int, val info: AppWidgetProviderInfo, val zone: String)
 
+/**
+ * Hai vùng cố định theo bản nháp 2: bản đồ (nút Về nhà / Công ty + widget Google Maps) và nhạc
+ * (ô tìm bài + widget YouTube Music "Đã phát gần đây"). Mỗi vùng giữ một widget, đổi được khi sửa.
+ */
 @Composable
-private fun WidgetArea(edit: Boolean, modifier: Modifier) {
+private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: () -> Unit, modifier: Modifier) {
     val ctx = LocalContext.current
     val prefs = LauncherPrefs.get(ctx)
-    val gridText by prefs.gridText.collectAsState()
-    val grid = remember(gridText) { prefs.grid() }
+    val zones by prefs.zones.collectAsState()
     val host = Widgets.host(ctx)
     val mgr = Widgets.manager(ctx)
     var pending by remember { mutableStateOf<PendingWidget?>(null) }
-    var picker by remember { mutableStateOf(false) }
-    val density = LocalDensity.current
-    var cellDp by remember { mutableStateOf(0 to 0) }
+    var pickerFor by remember { mutableStateOf<String?>(null) }
+
+    // Lưới cũ (0.12): giữ widget Google Maps đã đặt, bỏ widget khác (YT Music một dòng không chọn được bài).
+    LaunchedEffect(Unit) {
+        if (prefs.zonesMigrated) return@LaunchedEffect
+        for (c in prefs.grid().cells) {
+            if (c.kind != CellKind.APP_WIDGET) continue
+            val info = runCatching { mgr.getAppWidgetInfo(c.id) }.getOrNull()
+            if (info?.provider?.packageName == Dock.MAPS && prefs.zones.value[LauncherPrefs.ZONE_MAP] == -1) {
+                prefs.setZone(LauncherPrefs.ZONE_MAP, c.id)
+            } else runCatching { host.deleteAppWidgetId(c.id) }
+        }
+        prefs.zonesMigrated = true
+    }
 
     fun place(p: PendingWidget) {
-        val g = prefs.grid()
-        p.replace?.let { g.remove(it) }
-        val minW = with(density) { p.info.minWidth.toDp().value.toInt() }
-        val minH = with(density) { p.info.minHeight.toDp().value.toInt() }
-        // Widget nhạc YouTube Music: mặc định một dòng full ngang (như bản nháp).
-        val ytm = p.info.provider.packageName == Dock.YT_MUSIC && minH < cellDp.second
-        val w = if (ytm) WidgetGrid.COLS else WidgetGrid.span(minW, cellDp.first, WidgetGrid.COLS)
-        val h = if (ytm) 1 else WidgetGrid.span(minH, cellDp.second, WidgetGrid.ROWS)
-        if (g.add(CellKind.APP_WIDGET, p.id, w, h) == null) {
-            host.deleteAppWidgetId(p.id)
-            android.widget.Toast.makeText(ctx, "Hết chỗ trống: bỏ bớt widget trước", android.widget.Toast.LENGTH_LONG).show()
-        }
-        prefs.saveGrid(g)
+        val old = prefs.zones.value[p.zone] ?: -1
+        if (old >= 0 && old != p.id) runCatching { host.deleteAppWidgetId(old) }
+        prefs.setZone(p.zone, p.id)
     }
     val configure = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val p = pending ?: return@rememberLauncherForActivityResult
@@ -467,61 +487,131 @@ private fun WidgetArea(edit: Boolean, modifier: Modifier) {
         val p = pending ?: return@rememberLauncherForActivityResult
         if (r.resultCode == Activity.RESULT_OK) afterBind(p) else { pending = null; host.deleteAppWidgetId(p.id) }
     }
-    fun addProvider(info: AppWidgetProviderInfo, replace: Int?) {
+    fun addProvider(info: AppWidgetProviderInfo, zone: String) {
         val id = host.allocateAppWidgetId()
-        val p = PendingWidget(id, info, replace)
+        val p = PendingWidget(id, info, zone)
         if (mgr.bindAppWidgetIdIfAllowed(id, info.provider)) { afterBind(p); return }
         pending = p
-        bind.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider))
+        runCatching {
+            bind.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider))
+        }.onFailure { pending = null; host.deleteAppWidgetId(id) }
     }
-    fun addYtMusic(replace: Int?) {
-        val ytm = mgr.installedProviders.filter { it.provider.packageName == Dock.YT_MUSIC }
-            .minByOrNull { it.minHeight }
-        if (ytm == null) picker = true else addProvider(ytm, replace)
+    // YouTube Music: widget cao nhất là "Đã phát gần đây" (5×2 tới 5×4, chạm bài để phát).
+    fun addMusic() {
+        val ytm = mgr.installedProviders.filter { it.provider.packageName == Dock.YT_MUSIC }.maxByOrNull { it.minHeight }
+        if (ytm == null) pickerFor = LauncherPrefs.ZONE_MUSIC else addProvider(ytm, LauncherPrefs.ZONE_MUSIC)
     }
-    // Widget Google Maps: ưu tiên loại không cần cấu hình (Giao thông lân cận), rồi loại to nhất.
-    fun addMaps(replace: Int?) {
+    // Google Maps: ưu tiên loại không cần cấu hình (Giao thông lân cận), rồi loại to nhất.
+    fun addMaps() {
         val maps = mgr.installedProviders.filter { it.provider.packageName == Dock.MAPS }
             .sortedWith(compareBy<AppWidgetProviderInfo>({ it.configure != null }, { -(it.minWidth * it.minHeight) }))
             .firstOrNull()
-        if (maps == null) picker = true else addProvider(maps, replace)
+        if (maps == null) pickerFor = LauncherPrefs.ZONE_MAP else addProvider(maps, LauncherPrefs.ZONE_MAP)
+    }
+    fun clear(zone: String) {
+        val old = prefs.zones.value[zone] ?: -1
+        if (old >= 0) runCatching { host.deleteAppWidgetId(old) }
+        prefs.setZone(zone, -1)
     }
 
-    BoxWithConstraints(modifier) {
-        val gap = 16.dp
-        val cw = (maxWidth - gap * (WidgetGrid.COLS - 1)) / WidgetGrid.COLS
-        val ch = (maxHeight - gap * (WidgetGrid.ROWS - 1)) / WidgetGrid.ROWS
-        LaunchedEffect(cw, ch) { cellDp = cw.value.toInt() to ch.value.toInt() }
-        fun x(c: Int): Dp = (cw + gap) * c
-        fun span(n: Int, size: Dp): Dp = size * n + gap * (n - 1)
-
-        // Ô trống: viền gạch "Thêm widget" (chỉ khi sửa, hoặc khi lưới trống hẳn).
-        if (edit || grid.cells.isEmpty()) {
-            val spot = grid.findSpot(1, 1)
-            if (spot != null) {
-                AddTile(Modifier.offset(x(spot.first), (ch + gap) * spot.second).size(cw, ch)) { picker = true }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Vùng bản đồ
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlaceButton(SavedPlace.HOME, "Về nhà", LIcons.Home, LOk, Modifier.weight(1f), onAskPlace)
+                PlaceButton(SavedPlace.WORK, "Công ty", LIcons.Nav, Color(0xFF60A5FA), Modifier.weight(1f), onAskPlace)
             }
+            ZoneBox(LauncherPrefs.ZONE_MAP, zones[LauncherPrefs.ZONE_MAP] ?: -1, edit, Modifier.weight(1f).fillMaxWidth(),
+                hint = { MapsHint(Modifier.fillMaxSize()) { addMaps() } },
+                onChange = { pickerFor = LauncherPrefs.ZONE_MAP }, onDefault = { addMaps() },
+                onClear = { clear(LauncherPrefs.ZONE_MAP) })
         }
-        for (c in grid.cells) {
-            val m = Modifier.offset(x(c.x), (ch + gap) * c.y).size(span(c.w, cw), span(c.h, ch))
-            Box(m) {
-                when (c.kind) {
-                    CellKind.APP_WIDGET -> HostedWidget(c.id, span(c.w, cw), span(c.h, ch))
-                    CellKind.NAV_SHORTCUTS -> NavShortcuts(Modifier.fillMaxSize())
-                    CellKind.MUSIC_HINT -> MusicHint(Modifier.fillMaxSize()) { addYtMusic(c.id) }
-                    CellKind.MAPS_HINT -> MapsHint(Modifier.fillMaxSize()) { addMaps(c.id) }
-                }
-                if (edit) EditOverlay(c, grid) { g -> prefs.saveGrid(g) ; if (c.kind == CellKind.APP_WIDGET && g.cells.none { it.id == c.id }) host.deleteAppWidgetId(c.id) }
+        // Vùng nhạc
+        Column(Modifier.width(440.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(LPanel)
+                    .border(1.dp, LEdge, RoundedCornerShape(14.dp)).clickable(onClick = onSearch).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(LIcons.Search, null, tint = LLo, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Tìm bài, ca sĩ trên YouTube Music", color = LLo, fontSize = 16.sp, modifier = Modifier.weight(1f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(LIcons.Music, null, tint = Color(0xFFF9A8D4), modifier = Modifier.size(22.dp))
             }
+            ZoneBox(LauncherPrefs.ZONE_MUSIC, zones[LauncherPrefs.ZONE_MUSIC] ?: -1, edit, Modifier.weight(1f).fillMaxWidth(),
+                hint = { MusicHint(Modifier.fillMaxSize()) { addMusic() } },
+                onChange = { pickerFor = LauncherPrefs.ZONE_MUSIC }, onDefault = { addMusic() },
+                onClear = { clear(LauncherPrefs.ZONE_MUSIC) })
         }
     }
-    if (picker) WidgetPicker(onPick = { picker = false; addProvider(it, null) }, onClose = { picker = false })
+    pickerFor?.let { z -> WidgetPicker(onPick = { pickerFor = null; addProvider(it, z) }, onClose = { pickerFor = null }) }
 }
 
 @Composable
-private fun HostedWidget(id: Int, w: Dp, h: Dp) {
+private fun ZoneBox(
+    zone: String, id: Int, edit: Boolean, modifier: Modifier, hint: @Composable () -> Unit,
+    onChange: () -> Unit, onDefault: () -> Unit, onClear: () -> Unit,
+) {
+    val sys = LocalContext.current.resources.displayMetrics.density
+    BoxWithConstraints(modifier) {
+        // Cỡ thật của ô theo dp hệ thống (widget tự dàn theo DPI máy, không theo khung thiết kế 1280×720).
+        val px = with(LocalDensity.current) { maxWidth.toPx() to maxHeight.toPx() }
+        val wDp = (px.first / sys).toInt()
+        val hDp = (px.second / sys).toInt()
+        LaunchedEffect(zone, wDp, hDp) { LauncherBus.zoneSize.value = LauncherBus.zoneSize.value + (zone to (wDp to hDp)) }
+        if (id >= 0) HostedWidget(id, wDp, hDp) else hint()
+        if (edit) {
+            Column(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xCC0B0F14))
+                    .border(2.dp, LCyan, RoundedCornerShape(18.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            ) {
+                Text("Ô này: $wDp × $hDp dp (theo DPI máy)", color = LLo, fontSize = 13.sp)
+                ZoneAction("Widget mặc định", LCyan, onDefault)
+                ZoneAction("Chọn widget khác", LHi, onChange)
+                if (id >= 0) ZoneAction("Bỏ widget", LBad, onClear)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoneAction(text: String, color: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.width(220.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).background(LTile)
+            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+/** Nút dẫn đường nhanh: chạm = chỉ đường (chưa có địa chỉ thì hỏi), giữ lâu = đổi địa chỉ. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlaceButton(p: SavedPlace, label: String, icon: ImageVector, tint: Color, modifier: Modifier, onAsk: (SavedPlace) -> Unit) {
+    val ctx = LocalContext.current
+    val places by AssistantPrefs.get(ctx).places.collectAsState()
+    val addr = places[p].orEmpty().trim()
+    Row(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(14.dp))
+            .combinedClickable(onClick = { if (addr.isEmpty()) onAsk(p) else Nav.to(ctx, addr) }, onLongClick = { onAsk(p) })
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(addr.ifEmpty { "Chạm để nhập địa chỉ" }, color = LLo, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun HostedWidget(id: Int, wDp: Int, hDp: Int) {
     val ctx = LocalContext.current
     val info = remember(id) { Widgets.manager(ctx).getAppWidgetInfo(id) }
     if (info == null) {
@@ -534,40 +624,26 @@ private fun HostedWidget(id: Int, w: Dp, h: Dp) {
         factory = { c -> Widgets.host(ctx).createView(c, id, info).apply { setPadding(0, 0, 0, 0) } },
         update = { v: AppWidgetHostView ->
             @Suppress("DEPRECATION")
-            v.updateAppWidgetSize(null, w.value.toInt(), h.value.toInt(), w.value.toInt(), h.value.toInt())
+            v.updateAppWidgetSize(null, wDp, hDp, wDp, hDp)
         },
         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)),
     )
 }
 
 @Composable
-private fun AddTile(modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(20.dp)).border(2.dp, LCyan.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-    ) {
-        Icon(LIcons.Plus, null, tint = LCyan, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Thêm widget", color = LCyan, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
 private fun MusicHint(modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A1620))
-            .border(1.dp, Color(0xFF4A2534), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF2A1620))
+            .border(1.dp, Color(0xFF4A2534), RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF5B2340)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF5B2340)), contentAlignment = Alignment.Center) {
             Icon(LIcons.Music, null, tint = Color(0xFFF9A8D4), modifier = Modifier.size(36.dp))
         }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text("Chạm để đặt widget YouTube Music", color = Color(0xFFFDF2F8), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Máy sẽ hỏi cho phép tạo widget một lần", color = Color(0xFFF9A8D4), fontSize = 14.sp)
-        }
+        Spacer(Modifier.height(12.dp))
+        Text("Chạm để đặt widget YouTube Music", color = Color(0xFFFDF2F8), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Loại \"Đã phát gần đây\": chạm bài để phát", color = Color(0xFFF9A8D4), fontSize = 13.sp)
+        Text("Máy sẽ hỏi cho phép tạo widget một lần", color = Color(0xFFF9A8D4), fontSize = 13.sp)
     }
 }
 
@@ -581,81 +657,76 @@ private fun MapsHint(modifier: Modifier, onClick: () -> Unit) {
         Icon(LIcons.Nav, null, tint = LOk, modifier = Modifier.size(44.dp))
         Spacer(Modifier.height(12.dp))
         Text("Chạm để đặt widget Google Maps", color = Color(0xFFD1FAE5), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Máy sẽ hỏi cho phép tạo widget một lần", color = Color(0xFF6EE7B7), fontSize = 13.sp)
+        Text("Loại \"Giao thông lân cận\" (cần cho Maps quyền vị trí luôn bật)", color = Color(0xFF6EE7B7), fontSize = 13.sp)
     }
 }
 
+/** Hỏi / sửa địa chỉ Nhà hoặc Công ty, lưu chung với trợ lý Xiaozhi rồi chỉ đường. */
 @Composable
-private fun NavShortcuts(modifier: Modifier) {
+private fun PlaceDialog(p: SavedPlace, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    val places by AssistantPrefs.get(ctx).places.collectAsState()
-    Column(
-        modifier.clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("LỐI TẮT DẪN ĐƯỜNG", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((p, icon, tint) in listOf(Triple(SavedPlace.HOME, LIcons.Home, LOk), Triple(SavedPlace.WORK, LIcons.Nav, Color(0xFF60A5FA)))) {
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(LTile)
-                        .clickable { navigate(ctx, places[p].orEmpty().ifBlank { p.mapsLabel ?: p.labelVi }) },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (p == SavedPlace.HOME) "Về nhà" else p.labelVi, color = LHi, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    val ap = AssistantPrefs.get(ctx)
+    var text by remember { mutableStateOf(ap.places.value[p].orEmpty()) }
+    TextDialog(
+        title = "Địa chỉ ${p.labelVi}",
+        hint = "Ví dụ: 12 Láng Hạ, Ba Đình, Hà Nội",
+        note = "Lưu chung với trợ lý giọng nói. Giữ lâu nút trên màn chính để đổi.",
+        value = text, onValue = { text = it }, ok = "Lưu và chỉ đường",
+        onOk = {
+            ap.setPlace(p, text.trim())
+            onClose()
+            if (text.isNotBlank()) Nav.to(ctx, text.trim())
+        },
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun MusicSearchDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    TextDialog(
+        title = "Tìm trên YouTube Music", hint = "Tên bài, ca sĩ, album",
+        note = "Mở trang kết quả trong YouTube Music để chọn bài.",
+        value = text, onValue = { text = it }, ok = "Tìm",
+        onOk = { if (text.isNotBlank()) { onClose(); Nav.musicSearch(ctx, text) } },
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun TextDialog(
+    title: String, hint: String, note: String, value: String, onValue: (String) -> Unit,
+    ok: String, onOk: () -> Unit, onClose: () -> Unit,
+) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.width(620.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(20.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, color = LHi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = value, onValueChange = onValue, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(hint, color = LLo) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onOk() }),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = LHi, unfocusedTextColor = LHi,
+                    focusedBorderColor = LCyan, unfocusedBorderColor = LEdge, cursorColor = LCyan),
+            )
+            Text(note, color = LLo, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.align(Alignment.End)) {
+                Box(Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(LTile).clickable(onClick = onClose)
+                    .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text("Hủy", color = LHi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(LCyan).clickable(onClick = onOk)
+                    .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Text(ok, color = LBg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
-}
-
-private fun navigate(ctx: android.content.Context, dest: String) {
-    val i = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest)))
-        .setPackage(Dock.MAPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { ctx.startActivity(i) }.onFailure {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(dest))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
-}
-
-/** Nút dời / đổi cỡ / xóa phủ lên widget khi đang sửa. */
-@Composable
-private fun EditOverlay(c: WidgetCell, grid: WidgetGrid, save: (WidgetGrid) -> Unit) {
-    fun act(f: (WidgetGrid) -> Boolean) {
-        val g = WidgetGrid(cells = grid.cells)
-        if (f(g)) save(g)
-    }
-    Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color(0xCC0B0F14))
-            .border(2.dp, LCyan, RoundedCornerShape(18.dp))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MiniButton(LIcons.Left) { act { it.change(c.id, dx = -1) } }
-                MiniButton(LIcons.Up) { act { it.change(c.id, dy = -1) } }
-                MiniButton(LIcons.Down) { act { it.change(c.id, dy = 1) } }
-                MiniButton(LIcons.Right) { act { it.change(c.id, dx = 1) } }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MiniButton(LIcons.Narrower) { act { it.change(c.id, dw = -1) } }
-                MiniButton(LIcons.Wider) { act { it.change(c.id, dw = 1) } }
-                MiniButton(LIcons.Shorter) { act { it.change(c.id, dh = -1) } }
-                MiniButton(LIcons.Taller) { act { it.change(c.id, dh = 1) } }
-            }
-            MiniButton(LIcons.Close, LBad) { act { it.remove(c.id); true } }
-        }
-    }
-}
-
-@Composable
-private fun MiniButton(icon: ImageVector, tint: Color = LHi, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(LTile).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -667,7 +738,7 @@ private fun EditBar(onDone: () -> Unit, modifier: Modifier) {
     ) {
         Text("Đang sửa màn chính", color = Color(0xFFCFFAFE), fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(12.dp))
-        Text("Chạm ô dock để chọn app khác · nút trên widget để dời, đổi cỡ, xóa", color = Color(0xFF67E8F9), fontSize = 14.sp,
+        Text("Chạm ô dock để chọn app khác · nút trên mỗi vùng để đổi hoặc bỏ widget", color = Color(0xFF67E8F9), fontSize = 14.sp,
             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(
             Modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(LCyan).clickable(onClick = onDone)
@@ -699,8 +770,8 @@ private fun WidgetPicker(onPick: (AppWidgetProviderInfo) -> Unit, onClose: () ->
             Spacer(Modifier.height(12.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list) { (info, label) ->
-                    val density = LocalDensity.current
-                    val size = with(density) { "${info.minWidth.toDp().value.toInt()}×${info.minHeight.toDp().value.toInt()} dp" }
+                    val sys = LocalContext.current.resources.displayMetrics.density
+                    val size = "tối thiểu ${(info.minWidth / sys).toInt()}×${(info.minHeight / sys).toInt()} dp"
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LTile).clickable { onPick(info) }
                             .padding(12.dp),

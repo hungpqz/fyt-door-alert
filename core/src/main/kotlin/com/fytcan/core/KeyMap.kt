@@ -1,52 +1,136 @@
 package com.fytcan.core
 
-/** Chức năng có thể gán cho một phím xe. Thực thi phía Android, không gửi gì xuống CAN. */
-enum class KeyAction(val labelVi: String, val repeatOnHold: Boolean = false, val needsArg: Boolean = false) {
-    MEDIA_PLAY_PAUSE("Phát / tạm dừng"),
-    MEDIA_NEXT("Bài tiếp"),
-    MEDIA_PREV("Bài trước"),
-    VOLUME_UP("Tăng âm lượng", repeatOnHold = true),
-    VOLUME_DOWN("Giảm âm lượng", repeatOnHold = true),
-    VOLUME_MUTE("Tắt / bật tiếng"),
-    HOME("Về màn hình chính"),
-    OPEN_APP("Mở app…", needsArg = true),
-    VOICE_ASSIST("Trợ lý giọng nói"),
-    MUTE_DOOR_ALERT("Tắt tiếng cảnh báo cửa 60 giây"),
-    TOGGLE_PANEL("Bật/tắt bảng tín hiệu nổi"),
-    XIAOZHI("Trợ lý Xiaozhi: nói / dừng"),
-    NIGHT_MODE("Bật/tắt màn tối (launcher)"),
+/** Nhóm chức năng (để màn Gán phím chia mục). */
+enum class KeyGroup(val labelVi: String) {
+    ASSIST("Trợ lý"), MEDIA("Nhạc"), LAUNCHER("Launcher"), NAV("Dẫn đường"), APP("Mở app"), CAR("Xe"),
 }
 
-/** Một phím đã gán. arg = tên gói app với OPEN_APP. */
-data class KeyBinding(val code: Int, val action: KeyAction, val arg: String? = null, val argLabel: String? = null)
+/** Chức năng có thể gán cho một phím xe. Thực thi phía Android, không gửi gì xuống CAN. */
+enum class KeyAction(
+    val labelVi: String,
+    val group: KeyGroup,
+    val repeatOnHold: Boolean = false,
+    val needsArg: Boolean = false,
+) {
+    XIAOZHI("Xiaozhi: nói / dừng", KeyGroup.ASSIST),
+    VOICE_ASSIST("Trợ lý giọng nói của máy (Google)", KeyGroup.ASSIST),
+    MEDIA_PLAY_PAUSE("Phát / tạm dừng", KeyGroup.MEDIA),
+    MEDIA_NEXT("Bài tiếp", KeyGroup.MEDIA),
+    MEDIA_PREV("Bài trước", KeyGroup.MEDIA),
+    VOLUME_UP("Tăng âm lượng", KeyGroup.MEDIA, repeatOnHold = true),
+    VOLUME_DOWN("Giảm âm lượng", KeyGroup.MEDIA, repeatOnHold = true),
+    VOLUME_MUTE("Tắt / bật tiếng", KeyGroup.MEDIA),
+    MUSIC_SEARCH("Tìm bài trên YouTube Music", KeyGroup.MEDIA),
+    HOME("Về màn chính", KeyGroup.LAUNCHER),
+    NIGHT_MODE("Màn tối bật/tắt", KeyGroup.LAUNCHER),
+    ALL_APPS("Tất cả app", KeyGroup.LAUNCHER),
+    EDIT_HOME("Sửa màn chính", KeyGroup.LAUNCHER),
+    LAUNCHER_SETTINGS("Cài đặt launcher", KeyGroup.LAUNCHER),
+    APP_SETTINGS("Cài đặt DoorAlert", KeyGroup.LAUNCHER),
+    NAV_HOME("Về nhà", KeyGroup.NAV),
+    NAV_WORK("Đến công ty", KeyGroup.NAV),
+    FIND_GAS("Tìm cây xăng", KeyGroup.NAV),
+    OPEN_APP("Mở app…", KeyGroup.APP, needsArg = true),
+    MUTE_DOOR_ALERT("Tắt tiếng cảnh báo cửa 60 giây", KeyGroup.CAR),
+    TOGGLE_PANEL("Bảng tín hiệu nổi bật/tắt", KeyGroup.CAR),
+}
+
+/**
+ * Một phím đã gán. arg = tên gói app với OPEN_APP.
+ * hold* = chức năng khi GIỮ LÂU (null = không gán: giữ phím chạy như bấm).
+ */
+data class KeyBinding(
+    val code: Int,
+    val action: KeyAction,
+    val arg: String? = null,
+    val argLabel: String? = null,
+    val holdAction: KeyAction? = null,
+    val holdArg: String? = null,
+    val holdArgLabel: String? = null,
+) {
+    /** Bản ghi để chạy chức năng giữ lâu (cùng mã phím). */
+    fun holdBinding(): KeyBinding? = holdAction?.let { KeyBinding(code, it, holdArg, holdArgLabel) }
+}
 
 /**
  * Biến luồng khung phím Raise (0x20: mã, 1 nhấn / 0 nhả / 2 giữ) thành lệnh cần chạy.
- * - Nhấn: chạy một lần (bỏ qua khung "nhấn" lặp lại liên tiếp trong [repeatGapMs] mà chưa nhả).
+ * Phím CHỈ có chức năng bấm:
+ * - Nhấn: chạy ngay một lần (bỏ qua khung "nhấn" lặp lại trong [repeatGapMs] mà chưa nhả).
  * - Giữ: chỉ lặp với chức năng repeatOnHold (âm lượng), cách nhau ít nhất [holdRepeatMs].
+ * Phím có thêm chức năng GIỮ LÂU: chờ biết là bấm hay giữ.
+ * - Có khung giữ (2), hoặc nhả sau ≥ [longPressMs]: chạy chức năng giữ (một lần; lặp nếu là âm lượng).
+ * - Nhả sớm: chạy chức năng bấm.
+ * - Hộp không gửi khung nhả: [flush] chạy chức năng bấm sau [repeatGapMs].
  * Thuần Kotlin, test được.
  */
 class KeyMapper(
     var bindings: Map<Int, KeyBinding>,
     private val repeatGapMs: Long = 1_500,
     private val holdRepeatMs: Long = 200,
+    private val longPressMs: Long = 600,
 ) {
     private val lastState = HashMap<Int, Int>()
     private val lastFire = HashMap<Int, Long>()
     private val lastSeen = HashMap<Int, Long>()
+    /** Phím có chức năng giữ đang được nhấn: mã → thời điểm nhấn. */
+    private val pending = HashMap<Int, Long>()
+    /** Đã chạy chức năng giữ trong lần nhấn này. */
+    private val heldFired = HashSet<Int>()
 
     fun onKey(k: RaiseFrame.KeyPress, nowMs: Long): KeyBinding? {
         val prevState = lastState.put(k.code, k.state)
         val prevSeen = lastSeen.put(k.code, nowMs)
         val b = bindings[k.code] ?: return null
+        val hold = b.holdBinding()
+        if (hold == null) {
+            return when (k.state) {
+                1 -> {
+                    val fresh = prevState != 1 || prevSeen == null || nowMs - prevSeen > repeatGapMs
+                    if (fresh) fire(b, nowMs) else null
+                }
+                2 -> if (b.action.repeatOnHold && nowMs - (lastFire[k.code] ?: 0) >= holdRepeatMs) fire(b, nowMs) else null
+                else -> null
+            }
+        }
         return when (k.state) {
             1 -> {
-                val fresh = prevState != 1 || prevSeen == null || nowMs - prevSeen > repeatGapMs
-                if (fresh) fire(b, nowMs) else null
+                val fresh = (prevState != 1 && prevState != 2) || prevSeen == null || nowMs - prevSeen > repeatGapMs
+                if (fresh) { pending[k.code] = nowMs; heldFired.remove(k.code) }
+                null
             }
-            2 -> if (b.action.repeatOnHold && nowMs - (lastFire[k.code] ?: 0) >= holdRepeatMs) fire(b, nowMs) else null
-            else -> null
+            2 -> {
+                if (k.code !in pending && k.code !in heldFired) pending[k.code] = nowMs
+                when {
+                    k.code !in heldFired -> { heldFired.add(k.code); pending.remove(k.code); fire(hold, nowMs) }
+                    hold.action.repeatOnHold && nowMs - (lastFire[k.code] ?: 0) >= holdRepeatMs -> fire(hold, nowMs)
+                    else -> null
+                }
+            }
+            else -> {
+                val start = pending.remove(k.code)
+                val wasHeld = heldFired.remove(k.code)
+                when {
+                    wasHeld || start == null -> null
+                    nowMs - start >= longPressMs -> fire(hold, nowMs)
+                    else -> fire(b, nowMs)
+                }
+            }
         }
+    }
+
+    /** Gọi định kỳ: phím có chức năng giữ mà không thấy khung nhả quá [repeatGapMs] → coi là bấm. */
+    fun flush(nowMs: Long): List<KeyBinding> {
+        val out = ArrayList<KeyBinding>()
+        val it = pending.entries.iterator()
+        while (it.hasNext()) {
+            val (code, _) = it.next()
+            val seen = lastSeen[code] ?: continue
+            if (nowMs - seen > repeatGapMs) {
+                it.remove()
+                bindings[code]?.let { b -> out.add(fire(b, nowMs)) }
+            }
+        }
+        return out
     }
 
     /** Tiện: tách khung 7:1019 rồi gọi onKey cho mọi phím trong đó. */

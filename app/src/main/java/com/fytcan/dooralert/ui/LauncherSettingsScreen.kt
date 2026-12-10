@@ -34,6 +34,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fytcan.core.Dock
 import com.fytcan.core.DockSlot
+import com.fytcan.core.WidgetFit
+import androidx.compose.ui.graphics.Color
+import com.fytcan.dooralert.launcher.Widgets
 import com.fytcan.dooralert.launcher.Apps
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.LauncherPrefs
@@ -88,6 +91,9 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
         }
         Text("Giữ lâu một ô dock trên màn chính để đổi app.", modifier = Modifier.padding(top = 4.dp))
 
+        SectionTitle("Cỡ màn và widget")
+        ScreenInfo()
+
         SectionTitle("Màn tối")
         Text("Tự vào màn tối khi không chạm:")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,6 +125,42 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
         }
         Spacer(Modifier.fillMaxWidth().padding(24.dp))
     }
+}
+
+/** DPI thật của máy, cỡ hai vùng widget đo trên màn chính, và widget YT Music / Maps có vừa không. */
+@Composable
+private fun ScreenInfo() {
+    val ctx = LocalContext.current
+    val dm = ctx.resources.displayMetrics
+    val zones by LauncherBus.zoneSize.collectAsState()
+    val scale = minOf(dm.widthPixels / 1280f, dm.heightPixels / 720f)
+    Text("Màn ${dm.widthPixels}×${dm.heightPixels} px · DPI ${dm.densityDpi} (×${"%.2f".format(dm.density)}) · " +
+        "khung thiết kế 1280×720 co ×${"%.2f".format(scale)}")
+    if (zones.isEmpty()) {
+        Text("Mở màn chính một lần để đo cỡ vùng widget.")
+        return
+    }
+    val mgr = Widgets.manager(ctx)
+    val pm = ctx.packageManager
+    for ((zone, pkg, name) in listOf(
+        Triple(LauncherPrefs.ZONE_MAP, Dock.MAPS, "Bản đồ"),
+        Triple(LauncherPrefs.ZONE_MUSIC, Dock.YT_MUSIC, "Nhạc"),
+    )) {
+        val (zw, zh) = zones[zone] ?: continue
+        Text("Vùng $name: $zw × $zh dp", modifier = Modifier.padding(top = 6.dp))
+        val list = runCatching { mgr.installedProviders.filter { it.provider.packageName == pkg } }.getOrDefault(emptyList())
+        if (list.isEmpty()) Text("  (chưa cài app hoặc app không có widget)")
+        for (info in list) {
+            val w = (info.minWidth / dm.density).toInt()
+            val h = (info.minHeight / dm.density).toInt()
+            val r = WidgetFit.check(w, h, zw, zh)
+            val label = runCatching { info.loadLabel(pm) }.getOrDefault(info.provider.shortClassName)
+            Text("  • $label: tối thiểu $w × $h dp → ${r.labelVi}",
+                color = if (r == WidgetFit.Result.FITS) Color(0xFF2E7D32) else Color(0xFFC62828))
+        }
+    }
+    Text("Widget \"quá to\" vẫn đặt được nhưng có thể bị cắt. Gửi ảnh mục này nếu cần chỉnh bố cục.",
+        modifier = Modifier.padding(top = 4.dp))
 }
 
 private fun openHomeChooser(ctx: android.content.Context) {

@@ -21,7 +21,9 @@ import androidx.compose.ui.Modifier
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
 import com.fytcan.dooralert.alert.Autostart
+import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.Widgets
+import androidx.compose.runtime.LaunchedEffect
 
 enum class Screen(val title: String) {
     Home("DoorAlert"),
@@ -65,6 +67,15 @@ class MainActivity : ComponentActivity() {
                 }
                 // Là màn HOME: nút Back ở màn chính không thoát app (màn chính tự xử lý màn tối/sửa/ngăn app).
                 BackHandler(enabled = true) { back() }
+                // Phím xe có thể yêu cầu mở một màn (Cài đặt launcher, Cài đặt DoorAlert, màn chính).
+                LaunchedEffect(Unit) {
+                    LauncherBus.goto.collect { n ->
+                        if (n != null) {
+                            Screen.entries.firstOrNull { it.name == n }?.let { screen = it }
+                            LauncherBus.goto.value = null
+                        }
+                    }
+                }
                 val fullScreen = screen == Screen.Touch || screen == Screen.Display || screen == Screen.Home ||
                     screen == Screen.Dashboard
                 Scaffold(

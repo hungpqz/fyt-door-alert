@@ -93,4 +93,14 @@ object LauncherBus {
     val night = MutableStateFlow(false)
     /** Yêu cầu mở chế độ sửa màn chính. */
     val edit = MutableStateFlow(false)
+    /** Yêu cầu mở ngăn Tất cả app. */
+    val drawer = MutableStateFlow(false)
+    /** Yêu cầu mở hộp tìm bài YouTube Music. */
+    val musicSearch = MutableStateFlow(false)
+    /** Yêu cầu hỏi địa chỉ Nhà / Công ty (id của SavedPlace). */
+    val askPlace = MutableStateFlow<String?>(null)
+    /** Yêu cầu chuyển màn (tên enum Screen), MainActivity đọc rồi đặt lại null. */
+    val goto = MutableStateFlow<String?>(null)
+    /** Cỡ đo được của vùng widget trên màn chính (dp hệ thống), cho dòng thông tin ở Cài đặt launcher. */
+    val zoneSize = MutableStateFlow<Map<String, Pair<Int, Int>>>(emptyMap())
 }

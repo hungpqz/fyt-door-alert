@@ -38,6 +38,18 @@ class LauncherPrefs private constructor(ctx: Context) {
     fun grid(): WidgetGrid = WidgetGrid.decode(_grid.value)
     fun saveGrid(g: WidgetGrid) { val s = g.encode(); sp.edit().putString(K_GRID, s).apply(); _grid.value = s }
 
+    /**
+     * Bố cục 2 (bản nháp 2 đã duyệt): hai vùng cố định, mỗi vùng giữ một widget.
+     * "map" = Google Maps (Giao thông lân cận), "music" = YouTube Music (Đã phát gần đây). -1 = chưa đặt.
+     */
+    private val _zones = MutableStateFlow(mapOf(ZONE_MAP to sp.getInt(K_ZONE + ZONE_MAP, -1), ZONE_MUSIC to sp.getInt(K_ZONE + ZONE_MUSIC, -1)))
+    val zones: StateFlow<Map<String, Int>> = _zones
+    fun setZone(zone: String, id: Int) { sp.edit().putInt(K_ZONE + zone, id).apply(); _zones.value = _zones.value + (zone to id) }
+    /** Đã chuyển widget của lưới cũ sang vùng chưa (làm một lần). */
+    var zonesMigrated: Boolean
+        get() = sp.getBoolean(K_ZONES_V2, false)
+        set(v) { sp.edit().putBoolean(K_ZONES_V2, v).apply() }
+
     /** Số phút không chạm thì tự vào màn tối (0 = tắt). */
     private val _nightAuto = MutableStateFlow(sp.getInt(K_NIGHT_AUTO, 0))
     val nightAuto: StateFlow<Int> = _nightAuto
@@ -57,6 +69,10 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_DOCK = "dock"
         private const val K_GRID = "grid"
         private const val K_MAPS_V1 = "grid_maps_v1"
+        private const val K_ZONE = "zone_"
+        private const val K_ZONES_V2 = "zones_v2"
+        const val ZONE_MAP = "map"
+        const val ZONE_MUSIC = "music"
         private const val K_NIGHT_AUTO = "night_auto_min"
         private const val K_NIGHT_BRIGHT = "night_brightness"
         private const val K_FUEL_VOICE = "fuel_voice"

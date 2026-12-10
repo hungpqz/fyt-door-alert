@@ -380,6 +380,15 @@ Người dùng chọn làm luôn bản đầy đủ thay vì dò trên xe trư�
   mặc định có Cài đặt màn FYT), ngăn Tất cả app có tìm kiếm. Màn tối: nền đen, đồng hồ lớn, độ sáng cửa sổ 5 %,
   cảnh báo cửa/xăng vẫn hiện; tự bật sau N phút (mặc định tắt) hoặc phím vô lăng NIGHT_MODE. Cảnh báo xăng:
   trung vị 30 s, nói khi < 10 % và < 5 %, chỉ reset khi > 15 % (FuelMonitor trong MonitorService, cần OBD).
+- **0.13.0 Bố cục 2 + gán phím (2026-12-10, bản nháp 2 trên canvas, người dùng cho viết trước, thử trên xe sau):**
+  khối xe 290 | vùng bản đồ (nút Về nhà / Công ty: chạm = chỉ đường tới địa chỉ đã nhập, chưa có thì hỏi; giữ lâu = đổi;
+  lưu chung AssistantPrefs) + widget Google Maps "Giao thông lân cận" | vùng nhạc 440 (ô tìm bài mở
+  music.youtube.com/search trong YT Music + widget YT Music cao nhất = "Đã phát gần đây"). Mỗi vùng giữ 1 widget
+  (LauncherPrefs.zones), sửa: widget mặc định / chọn khác / bỏ. Lưới 4×3 cũ thôi dùng (giữ widget Maps cũ, bỏ cái khác).
+  Cỡ widget tính theo dp hệ thống; Cài đặt launcher hiện DPI, cỡ vùng, widget có vừa không (core WidgetFit).
+  Gán phím: mỗi phím có chức năng BẤM và GIỮ LÂU (600 ms, KeyMapper.flush khi thiếu khung nhả), chức năng chia nhóm
+  (KeyGroup): trợ lý, media, launcher (màn tối, ngăn app, sửa màn chính, cài đặt), dẫn đường (nhà, công ty, cây xăng),
+  mở app bất kỳ, xe.
 
 ## Lộ trình giao cho Claude Code và CLAUDE.md gợi ý
 
