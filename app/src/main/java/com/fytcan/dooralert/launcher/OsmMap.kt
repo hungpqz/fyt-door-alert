@@ -12,7 +12,8 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.TilesOverlay
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 
 /**
  * Bản đồ OpenStreetMap (osmdroid) cho vùng bản đồ trên màn chính, dùng khi máy không có widget
@@ -47,7 +48,7 @@ object OsmMap {
         map.controller.setZoom(16.0)
         // Mặc định Hà Nội tới khi có GPS.
         map.controller.setCenter(GeoPoint(21.0285, 105.8542))
-        if (dark) map.overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERTED_COLORS)
+        if (dark) map.overlayManager.tilesOverlay.setColorFilter(invert())
         val car = Marker(map).apply {
             icon = BitmapDrawable(ctx.resources, dot(ctx))
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -84,6 +85,14 @@ object OsmMap {
         h.lastTouch = System.currentTimeMillis()
         if (delta > 0) h.map.controller.zoomIn() else h.map.controller.zoomOut()
     }
+
+    /** Đảo màu ô bản đồ cho hợp nền tối của launcher. */
+    private fun invert() = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+        -1f, 0f, 0f, 0f, 255f,
+        0f, -1f, 0f, 0f, 255f,
+        0f, 0f, -1f, 0f, 255f,
+        0f, 0f, 0f, 1f, 0f,
+    )))
 
     private fun dot(ctx: Context): Bitmap {
         val d = ctx.resources.displayMetrics.density
