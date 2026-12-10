@@ -54,6 +54,8 @@ object Dashboard {
         nowMs: Long,
         air: AirFrame? = null,
         holdMs: Long = HOLD_MS,
+        /** Tốc độ GPS (km/h, thời điểm ms): dùng khi không có OBD mới. */
+        gpsSpeed: Pair<Double, Long>? = null,
     ): DashData {
         fun o(pid: Int): DashValue? {
             val (v, t) = obd[pid] ?: return null
@@ -64,10 +66,17 @@ object Dashboard {
         fun c(v: Double?) = v?.let { DashValue(it, stale = !canConnected) }
         val obdSpeed = o(ObdPids.SPEED.pid)
         val can = c(canSpeed)
+        val gps = gpsSpeed?.let { (v, t) ->
+            val age = nowMs - t
+            if (age > holdMs) null else DashValue(v, stale = age > FAST_FRESH_MS)
+        }
+        // Thứ tự: OBD mới > GPS mới > CAN > OBD cũ > GPS cũ.
         val (speed, src) = when {
             obdSpeed != null && !obdSpeed.stale -> obdSpeed to "OBD"
+            gps != null && !gps.stale -> gps to "GPS"
             can != null -> can to "CAN"
             obdSpeed != null -> obdSpeed to "OBD"
+            gps != null -> gps to "GPS"
             else -> null to null
         }
         val rpm = o(ObdPids.RPM.pid)

@@ -62,4 +62,22 @@ class DashboardTest {
         assertEquals(0, Dashboard.voltLevel(11.8)); assertEquals(1, Dashboard.voltLevel(12.6)); assertEquals(2, Dashboard.voltLevel(15.0))
         assertEquals(0, Dashboard.coolantLevel(40.0)); assertEquals(1, Dashboard.coolantLevel(90.0)); assertEquals(2, Dashboard.coolantLevel(108.0))
     }
+
+    @Test fun gpsSpeedWhenNoFreshObd() {
+        val gps = 47.0 to 10_000L
+        // Không có OBD: dùng GPS.
+        val a = Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 11_000, gpsSpeed = gps)
+        assertEquals(DashValue(47.0), a.speed)
+        assertEquals("GPS", a.speedSource)
+        // OBD mới thắng GPS.
+        val obd = mapOf(speedPid to (52.0 to 10_500L))
+        val b = Dashboard.build(obd, true, false, null, null, null, emptySet(), 11_000, gpsSpeed = gps)
+        assertEquals("OBD", b.speedSource)
+        // GPS cũ (> 3 s) nhường CAN.
+        val c = Dashboard.build(emptyMap(), false, true, 30.0, null, null, emptySet(), 20_000, gpsSpeed = gps)
+        assertEquals("CAN", c.speedSource)
+        // GPS quá 60 s thì bỏ.
+        val d = Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 80_000, gpsSpeed = gps)
+        assertNull(d.speed)
+    }
 }

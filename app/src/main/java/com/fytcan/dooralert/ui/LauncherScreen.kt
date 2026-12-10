@@ -95,6 +95,7 @@ import com.fytcan.dooralert.assistant.AssistantService
 import com.fytcan.dooralert.launcher.AppEntry
 import com.fytcan.dooralert.launcher.Apps
 import com.fytcan.dooralert.launcher.FuelMonitor
+import com.fytcan.dooralert.launcher.GpsSpeed
 import com.fytcan.dooralert.launcher.LIcons
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.LauncherPrefs
@@ -170,6 +171,14 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         onDispose { source.stopListening(keys) }
     }
     LaunchedEffect(Unit) { if (update is Updater.State.Idle) Updater.check(ctx) }
+    // Tốc độ GPS khi chưa có OBD: xin quyền vị trí một lần, nghe GPS khi màn chính đang mở.
+    var gpsOk by remember { mutableStateOf(GpsSpeed.granted(ctx)) }
+    val askGps = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { gpsOk = it }
+    LaunchedEffect(Unit) { if (!gpsOk) runCatching { askGps.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) } }
+    DisposableEffect(gpsOk) {
+        if (gpsOk) GpsSpeed.start(ctx)
+        onDispose { if (gpsOk) GpsSpeed.stop(ctx) }
+    }
 
     var data by remember { mutableStateOf<DashData?>(null) }
     var now by remember { mutableStateOf(Date()) }
@@ -194,6 +203,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 reverse = board.reverse(),
                 openDoors = DoorAlertService.openDoors.value,
                 nowMs = t,
+                gpsSpeed = GpsSpeed.speed.value,
             )
             if (n++ % 5 == 0) {
                 now = Date(t)
@@ -393,7 +403,8 @@ private fun CarCard(d: DashData, modifier: Modifier) {
             Spacer(Modifier.width(8.dp))
             Text("km/h", color = LLo, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 12.dp))
         }
-        if (d.reverse) Text("R · Số lùi", color = LStale, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(if (d.reverse) "R · Số lùi" else d.speedSource?.let { "Tốc độ · $it" } ?: "Chưa có tốc độ (OBD / GPS)",
+            color = if (d.reverse) LStale else LLo, fontSize = if (d.reverse) 14.sp else 12.sp, fontWeight = FontWeight.Bold)
         CarTop(open, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
         val msg = when {
             open.isEmpty() -> "Tất cả cửa đã đóng"
