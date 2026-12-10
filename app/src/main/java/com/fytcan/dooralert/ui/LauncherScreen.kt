@@ -58,6 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -102,6 +105,7 @@ import com.fytcan.dooralert.launcher.LIcons
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.LauncherPrefs
 import com.fytcan.dooralert.launcher.Nav
+import com.fytcan.dooralert.launcher.OsmMap
 import com.fytcan.dooralert.launcher.Widgets
 import com.fytcan.dooralert.debug.LiveBoard
 import com.fytcan.dooralert.obd.ObdManager
@@ -500,7 +504,13 @@ private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: 
     }
     // YouTube Music: widget cao nhất là "Đã phát gần đây" (5×2 tới 5×4, chạm bài để phát).
     fun addMusic() {
-        val ytm = mgr.installedProviders.filter { it.provider.packageName == Dock.YT_MUSIC }.maxByOrNull { it.minHeight }
+        val all = mgr.installedProviders.filter { it.provider.packageName == Dock.YT_MUSIC }
+        val pm = ctx.packageManager
+        fun recent(i: AppWidgetProviderInfo): Boolean {
+            val t = (i.provider.className + " " + runCatching { i.loadLabel(pm) }.getOrDefault("")).lowercase()
+            return "recent" in t || "gần đây" in t || "history" in t
+        }
+        val ytm = all.firstOrNull { recent(it) } ?: all.maxByOrNull { it.minHeight }
         if (ytm == null) pickerFor = LauncherPrefs.ZONE_MUSIC else addProvider(ytm, LauncherPrefs.ZONE_MUSIC)
     }
     // Google Maps: ưu tiên loại không cần cấu hình (Giao thông lân cận), rồi loại to nhất.
@@ -524,8 +534,9 @@ private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: 
                 PlaceButton(SavedPlace.WORK, "Công ty", LIcons.Nav, Color(0xFF60A5FA), Modifier.weight(1f), onAskPlace)
             }
             ZoneBox(LauncherPrefs.ZONE_MAP, zones[LauncherPrefs.ZONE_MAP] ?: -1, edit, Modifier.weight(1f).fillMaxWidth(),
-                hint = { MapsHint(Modifier.fillMaxSize()) { addMaps() } },
-                onChange = { pickerFor = LauncherPrefs.ZONE_MAP }, onDefault = { addMaps() },
+                hint = { OsmMapView(Modifier.fillMaxSize()) },
+                defaultLabel = "Bản đồ OSM (mặc định)",
+                onChange = { pickerFor = LauncherPrefs.ZONE_MAP }, onDefault = { clear(LauncherPrefs.ZONE_MAP) },
                 onClear = { clear(LauncherPrefs.ZONE_MAP) })
         }
         // Vùng nhạc
@@ -553,6 +564,7 @@ private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: 
 @Composable
 private fun ZoneBox(
     zone: String, id: Int, edit: Boolean, modifier: Modifier, hint: @Composable () -> Unit,
+    defaultLabel: String = "Widget mặc định",
     onChange: () -> Unit, onDefault: () -> Unit, onClear: () -> Unit,
 ) {
     val sys = LocalContext.current.resources.displayMetrics.density
@@ -571,7 +583,7 @@ private fun ZoneBox(
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Text("Ô này: $wDp × $hDp dp (theo DPI máy)", color = LLo, fontSize = 13.sp)
-                ZoneAction("Widget mặc định", LCyan, onDefault)
+                ZoneAction(defaultLabel, LCyan, onDefault)
                 ZoneAction("Chọn widget khác", LHi, onChange)
                 if (id >= 0) ZoneAction("Bỏ widget", LBad, onClear)
             }
@@ -647,6 +659,58 @@ private fun MusicHint(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
+/** Bản đồ OpenStreetMap thay widget Google Maps (máy FYT không có widget Maps). */
+@Composable
+private fun OsmMapView(modifier: Modifier) {
+    val ctx = LocalContext.current
+    val holder = remember { OsmMap.create(ctx, dark = true) }
+    val pos by GpsSpeed.pos.collectAsState()
+    LaunchedEffect(pos) { OsmMap.update(holder, pos, System.currentTimeMillis()) }
+    DisposableEffect(Unit) {
+        holder.map.onResume()
+        onDispose { holder.map.onPause(); holder.map.onDetach() }
+    }
+    Box(modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, LEdge, RoundedCornerShape(20.dp))) {
+        AndroidView(factory = { holder.map }, modifier = Modifier.fillMaxSize())
+        if (pos == null) {
+            Text("Đang chờ GPS…", color = LHi, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xCC0B0F14)).padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+        Column(Modifier.align(Alignment.TopEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MapButton("+") { OsmMap.zoom(holder, 1) }
+            MapButton("−") { OsmMap.zoom(holder, -1) }
+            MapButton("◎") { OsmMap.recenter(holder) }
+        }
+        Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MapPill("Google Maps") {
+                Apps.launch(ctx, Dock.MAPS)
+            }
+            MapPill("Cây xăng") { Nav.findGas(ctx) }
+        }
+        Text("© OpenStreetMap", color = Color(0xAAFFFFFF), fontSize = 10.sp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+    }
+}
+
+@Composable
+private fun MapButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE6151B23))
+            .border(1.dp, LEdge, RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = LHi, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+private fun MapPill(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xE6151B23))
+            .border(1.dp, LEdge, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = LHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+}
+
 @Composable
 private fun MapsHint(modifier: Modifier, onClick: () -> Unit) {
     Column(
@@ -699,15 +763,27 @@ private fun TextDialog(
     title: String, hint: String, note: String, value: String, onValue: (String) -> Unit,
     ok: String, onOk: () -> Unit, onClose: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Không dùng Dialog (cửa sổ riêng): trên màn FYT bàn phím không gõ vào được ô trong Dialog.
+    // Vẽ lớp phủ ngay trong cửa sổ launcher, tự lấy tiêu điểm và mở bàn phím.
+    val focus = remember { FocusRequester() }
+    val kb = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus(); kb?.show() } }
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier.fillMaxSize().background(Color(0xB3000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Column(
-            Modifier.width(620.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF10161D))
-                .border(1.dp, LEdge, RoundedCornerShape(20.dp)).padding(20.dp),
+            Modifier.padding(top = 40.dp).width(620.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(20.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, color = LHi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             OutlinedTextField(
-                value = value, onValueChange = onValue, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                value = value, onValueChange = onValue, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 placeholder = { Text(hint, color = LLo) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onOk() }),

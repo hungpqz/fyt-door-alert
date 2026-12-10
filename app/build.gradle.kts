@@ -66,6 +66,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)   // WebSocket tới máy chủ Xiaozhi
+    implementation(libs.osmdroid) // bản đồ OpenStreetMap trên màn chính (máy không có widget Google Maps)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.service)
