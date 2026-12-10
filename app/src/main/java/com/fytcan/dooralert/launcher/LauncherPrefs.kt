@@ -1,0 +1,56 @@
+package com.fytcan.dooralert.launcher
+
+import android.content.Context
+import com.fytcan.core.Dock
+import com.fytcan.core.DockSlot
+import com.fytcan.core.WidgetGrid
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Cài đặt màn HOME: ô dock, lưới widget, màn tối, cảnh báo xăng (SharedPreferences "launcher"). */
+class LauncherPrefs private constructor(ctx: Context) {
+    private val sp = ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+
+    private val _dock = MutableStateFlow(Dock.decode(sp.getString(K_DOCK, null)))
+    val dock: StateFlow<List<DockSlot>> = _dock
+    fun setDockSlot(i: Int, slot: DockSlot) {
+        val n = _dock.value.toMutableList().also { it[i] = slot }
+        sp.edit().putString(K_DOCK, Dock.encode(n)).apply()
+        _dock.value = n
+    }
+    fun resetDock() { sp.edit().remove(K_DOCK).apply(); _dock.value = Dock.DEFAULT }
+
+    /** Chuỗi lưới widget (WidgetGrid.encode). */
+    private val _grid = MutableStateFlow(sp.getString(K_GRID, null))
+    val gridText: StateFlow<String?> = _grid
+    fun grid(): WidgetGrid = WidgetGrid.decode(_grid.value)
+    fun saveGrid(g: WidgetGrid) { val s = g.encode(); sp.edit().putString(K_GRID, s).apply(); _grid.value = s }
+
+    /** Số phút không chạm thì tự vào màn tối (0 = tắt). */
+    private val _nightAuto = MutableStateFlow(sp.getInt(K_NIGHT_AUTO, 0))
+    val nightAuto: StateFlow<Int> = _nightAuto
+    fun setNightAuto(min: Int) { sp.edit().putInt(K_NIGHT_AUTO, min).apply(); _nightAuto.value = min }
+
+    /** Độ sáng màn tối (phần trăm 1–50). */
+    var nightBrightness: Int
+        get() = sp.getInt(K_NIGHT_BRIGHT, 5)
+        set(v) { sp.edit().putInt(K_NIGHT_BRIGHT, v.coerceIn(1, 50)).apply() }
+
+    /** Đọc cảnh báo xăng dưới 10 % bằng giọng nói. */
+    private val _fuelVoice = MutableStateFlow(sp.getBoolean(K_FUEL_VOICE, true))
+    val fuelVoice: StateFlow<Boolean> = _fuelVoice
+    fun setFuelVoice(v: Boolean) { sp.edit().putBoolean(K_FUEL_VOICE, v).apply(); _fuelVoice.value = v }
+
+    companion object {
+        private const val K_DOCK = "dock"
+        private const val K_GRID = "grid"
+        private const val K_NIGHT_AUTO = "night_auto_min"
+        private const val K_NIGHT_BRIGHT = "night_brightness"
+        private const val K_FUEL_VOICE = "fuel_voice"
+
+        @Volatile private var inst: LauncherPrefs? = null
+        fun get(ctx: Context): LauncherPrefs = inst ?: synchronized(this) {
+            inst ?: LauncherPrefs(ctx.applicationContext).also { inst = it }
+        }
+    }
+}

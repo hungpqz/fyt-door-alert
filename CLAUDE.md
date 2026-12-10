@@ -42,6 +42,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
+               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid lưới widget 4×3, NightAuto),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -56,9 +57,13 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
+- app/ .../launcher/ LauncherPrefs (dock, lưới widget, màn tối), FuelMonitor (MonitorService gọi mỗi giây),
+                     Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
-- app/ .../ui/       MainActivity (Compose), Dashboard (màn chính: đồng hồ OBD+CAN), Settings (mọi cài đặt, log, debug), Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
+- app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
+                     thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app), LauncherSettings,
+                     Dashboard (bảng đồng hồ cũ), Settings (mọi cài đặt, log, debug), Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)
 

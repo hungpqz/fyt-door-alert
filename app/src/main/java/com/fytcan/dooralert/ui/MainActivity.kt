@@ -1,5 +1,6 @@
 package com.fytcan.dooralert.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -15,16 +16,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
 import com.fytcan.dooralert.alert.Autostart
+import com.fytcan.dooralert.launcher.Widgets
 
 enum class Screen(val title: String) {
     Home("DoorAlert"),
-    Settings("Cài đặt"),
+    LauncherSettings("Cài đặt launcher"),
+    Dashboard("Bảng đồng hồ"),
+    Settings("Cài đặt DoorAlert"),
     Doors("Cửa & hiệu chỉnh"),
     Wizard("Wizard dò cửa 3/3"),
     Debug("Debug CAN"),
@@ -41,6 +44,9 @@ enum class Screen(val title: String) {
 }
 
 class MainActivity : ComponentActivity() {
+    /** Màn đang mở. Ở lớp activity để nút Home (intent HOME mới) đưa về màn chính. */
+    private var screen by mutableStateOf(Screen.Home)
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,16 +55,18 @@ class MainActivity : ComponentActivity() {
         Autostart.applyRecents(this, false)
         setContent {
             MaterialTheme {
-                var screen by rememberSaveable { mutableStateOf(Screen.Home) }
                 val back: () -> Unit = {
                     screen = when (screen) {
                         Screen.Touch, Screen.Display, Screen.Keys -> Screen.Diagnostics
-                        Screen.Settings, Screen.Home -> Screen.Home
+                        Screen.LauncherSettings, Screen.Home -> Screen.Home
+                        Screen.Settings, Screen.Dashboard -> Screen.LauncherSettings
                         else -> Screen.Settings
                     }
                 }
-                BackHandler(enabled = screen != Screen.Home) { back() }
-                val fullScreen = screen == Screen.Touch || screen == Screen.Display || screen == Screen.Home
+                // Là màn HOME: nút Back ở màn chính không thoát app (màn chính tự xử lý màn tối/sửa/ngăn app).
+                BackHandler(enabled = true) { back() }
+                val fullScreen = screen == Screen.Touch || screen == Screen.Display || screen == Screen.Home ||
+                    screen == Screen.Dashboard
                 Scaffold(
                     topBar = {
                         if (!fullScreen) TopAppBar(
@@ -71,7 +79,9 @@ class MainActivity : ComponentActivity() {
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         when (screen) {
-                            Screen.Home -> DashboardScreen { screen = it }
+                            Screen.Home -> LauncherScreen { screen = it }
+                            Screen.LauncherSettings -> LauncherSettingsScreen { screen = it }
+                            Screen.Dashboard -> DashboardScreen { screen = it }
                             Screen.Settings -> SettingsScreen { screen = it }
                             Screen.Doors -> DoorsScreen()
                             Screen.Wizard -> WizardScreen(onDone = { screen = Screen.Doors })
@@ -93,6 +103,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Bấm Home khi đang ở DoorAlert: về màn chính, thoát ngăn app / chế độ sửa. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) screen = Screen.Home
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { Widgets.host(this).startListening() }
+    }
+
     override fun onResume() {
         super.onResume()
         Autostart.applyRecents(this, false)
@@ -101,6 +122,7 @@ class MainActivity : ComponentActivity() {
     /** Rời app: ẩn khỏi danh sách gần đây để nút "Xóa hết" không đụng tới DoorAlert. */
     override fun onStop() {
         super.onStop()
+        runCatching { Widgets.host(this).stopListening() }
         if (Graph.settings(this).hideFromRecents) Autostart.applyRecents(this, true)
     }
 }

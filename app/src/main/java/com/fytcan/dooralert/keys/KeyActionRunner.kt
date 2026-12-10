@@ -39,6 +39,13 @@ object KeyActionRunner {
                 KeyAction.VOICE_ASSIST -> ctx.startActivity(Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 KeyAction.MUTE_DOOR_ALERT -> DoorAlertService.mute(ctx)
                 KeyAction.XIAOZHI -> com.fytcan.dooralert.assistant.AssistantService.talk(ctx)
+                KeyAction.NIGHT_MODE -> {
+                    val bus = com.fytcan.dooralert.launcher.LauncherBus.night
+                    bus.value = !bus.value
+                    // Bật màn tối thì đưa màn HOME (DoorAlert) lên trước.
+                    if (bus.value) ctx.startActivity(Intent(ctx, com.fytcan.dooralert.ui.MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
                 KeyAction.TOGGLE_PANEL -> {
                     val s = Graph.settings(ctx)
                     s.setPanelEnabled(!s.panelEnabled.value)

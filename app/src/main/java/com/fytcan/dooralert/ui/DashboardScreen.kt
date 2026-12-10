@@ -437,7 +437,7 @@ private fun Tile(
 
 /** Hình xe nhìn từ trên (vẽ vector): cửa đang mở tô đỏ và mở chéo ra ngoài. */
 @Composable
-private fun CarTop(open: Set<Door>, modifier: Modifier) {
+internal fun CarTop(open: Set<Door>, modifier: Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height

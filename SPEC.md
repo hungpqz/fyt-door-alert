@@ -371,6 +371,15 @@ Người dùng chọn làm luôn bản đầy đủ thay vì dò trên xe trư�
   cùng lúc nghe hộp Raise và OBD (ATMA thụ động theo dải ID + ID ứng viên 0x010…, mode 22 quét 0x3200–0x33FF,
   0xDD00–0xDD1F ở PSCM 730 / ABS 760 / RCM 737), core/SteerProbe chọn kênh đứng yên trong vị trí, trái ≠ phải,
   giữa nằm giữa. Chưa vẽ vạch cho tới khi xác nhận được nguồn góc lái.
+- **0.12.0 Launcher (2026-12-10):** người dùng duyệt bản nháp (canvas https://claude.ai/artifact/FbFWchiJkwJdCTB8Q26Wgf,
+  kế hoạch https://claude.ai/artifact/K22cnWR9nLJNgQVoWLt8fU). MainActivity nhận intent HOME; màn chính = LauncherScreen
+  vẽ theo khung 1280×720 (tự co mật độ): thanh trạng thái chỉ icon (điều hòa: bông tuyết xanh khi AC chạy, cam khi AC
+  tắt; quạt 7 vạch; ngoài trời; nước làm mát; thanh xăng xanh→vàng→cam→đỏ có vạch 10 %; ắc quy; đồng hồ bên phải;
+  nút màn tối; bánh răng = Cài đặt launcher), khối xe (tốc độ + cửa, không vòng tua), lưới widget 4×3 (AppWidgetHost,
+  widget YouTube Music một dòng, lối tắt Về nhà/Công ty), dock 4 app + Xiaozhi + 4 app (giữ lâu để đổi, không Zalo,
+  mặc định có Cài đặt màn FYT), ngăn Tất cả app có tìm kiếm. Màn tối: nền đen, đồng hồ lớn, độ sáng cửa sổ 5 %,
+  cảnh báo cửa/xăng vẫn hiện; tự bật sau N phút (mặc định tắt) hoặc phím vô lăng NIGHT_MODE. Cảnh báo xăng:
+  trung vị 30 s, nói khi < 10 % và < 5 %, chỉ reset khi > 15 % (FuelMonitor trong MonitorService, cần OBD).
 
 ## Lộ trình giao cho Claude Code và CLAUDE.md gợi ý
 

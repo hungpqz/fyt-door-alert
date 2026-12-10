@@ -15,6 +15,8 @@ import com.fytcan.core.CanKey
 import com.fytcan.core.Defaults
 import com.fytcan.core.KeyMapper
 import com.fytcan.dooralert.keys.KeyActionRunner
+import com.fytcan.dooralert.launcher.FuelMonitor
+import com.fytcan.dooralert.launcher.LauncherPrefs
 import com.fytcan.dooralert.obd.ObdManager
 import com.fytcan.dooralert.obd.ObdWidget
 import com.fytcan.dooralert.Graph
@@ -74,6 +76,7 @@ class MonitorService : Service() {
             }
         }
         voltOverlay = VoltageOverlay(this)
+        fuelVoice = DoorVoice(this) { settings.beepStream }
         // OBD2: tự nối lại bộ ELM327 đã chọn (mỗi lần nổ máy bộ ELM bật lại, app tự thử tới khi được).
         scope.launch {
             settings.obdAddress.collect { addr ->
@@ -82,9 +85,14 @@ class MonitorService : Service() {
             }
         }
         // Widget màn hình chính: cập nhật 1 giây/lần khi có widget.
+        // Cùng nhịp: làm mượt mức xăng, đọc cảnh báo dưới 10 % / 5 % (launcher hiện băng đỏ).
         scope.launch {
             while (isActive) {
                 ObdWidget.updateAll(this@MonitorService)
+                FuelMonitor.tick(System.currentTimeMillis())?.let { say ->
+                    Log.i("DoorAlert", "Cảnh báo xăng: $say")
+                    if (LauncherPrefs.get(this@MonitorService).fuelVoice.value) fuelVoice.speak(say)
+                }
                 delay(1_000)
             }
         }
@@ -103,6 +111,7 @@ class MonitorService : Service() {
     }
 
     private lateinit var voltOverlay: VoltageOverlay
+    private lateinit var fuelVoice: DoorVoice
     private var shownVolt: String? = null
 
     /** Điện áp lên thanh trạng thái: biểu tượng thông báo (đổi khi lệch ≥ 0,1 V) và/hoặc chữ đè. */
@@ -135,6 +144,7 @@ class MonitorService : Service() {
         Graph.source(this).stopListening(listening)
         panel.hide()
         if (::voltOverlay.isInitialized) voltOverlay.hide()
+        if (::fuelVoice.isInitialized) fuelVoice.release()
         super.onDestroy()
     }
 
