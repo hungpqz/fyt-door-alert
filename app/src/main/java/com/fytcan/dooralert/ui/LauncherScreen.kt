@@ -272,7 +272,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                CarCard(d, Modifier.width(290.dp).fillMaxHeight())
+                CarCard(d, Modifier.width(260.dp).fillMaxHeight())
                 ZoneArea(edit, onAskPlace = { askPlace = it }, onSearch = { musicSearch = true },
                     Modifier.weight(1f).fillMaxHeight())
             }
@@ -527,20 +527,8 @@ private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: 
     }
 
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Vùng bản đồ
+        // Giữa: vùng YouTube Music lớn (người dùng muốn thử tìm bài, xem danh sách ngay trong widget)
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PlaceButton(SavedPlace.HOME, "Về nhà", LIcons.Home, LOk, Modifier.weight(1f), onAskPlace)
-                PlaceButton(SavedPlace.WORK, "Công ty", LIcons.Nav, Color(0xFF60A5FA), Modifier.weight(1f), onAskPlace)
-            }
-            ZoneBox(LauncherPrefs.ZONE_MAP, zones[LauncherPrefs.ZONE_MAP] ?: -1, edit, Modifier.weight(1f).fillMaxWidth(),
-                hint = { OsmMapView(Modifier.fillMaxSize()) },
-                defaultLabel = "Bản đồ OSM (mặc định)",
-                onChange = { pickerFor = LauncherPrefs.ZONE_MAP }, onDefault = { clear(LauncherPrefs.ZONE_MAP) },
-                onClear = { clear(LauncherPrefs.ZONE_MAP) })
-        }
-        // Vùng nhạc
-        Column(Modifier.width(440.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(LPanel)
                     .border(1.dp, LEdge, RoundedCornerShape(14.dp)).clickable(onClick = onSearch).padding(horizontal = 16.dp),
@@ -556,6 +544,18 @@ private fun ZoneArea(edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onSearch: 
                 hint = { MusicHint(Modifier.fillMaxSize()) { addMusic() } },
                 onChange = { pickerFor = LauncherPrefs.ZONE_MUSIC }, onDefault = { addMusic() },
                 onClear = { clear(LauncherPrefs.ZONE_MUSIC) })
+        }
+        // Cột phải: dẫn đường + bản đồ nhỏ
+        Column(Modifier.width(330.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlaceButton(SavedPlace.HOME, "Về nhà", LIcons.Home, LOk, Modifier.weight(1f), onAskPlace)
+                PlaceButton(SavedPlace.WORK, "Công ty", LIcons.Nav, Color(0xFF60A5FA), Modifier.weight(1f), onAskPlace)
+            }
+            ZoneBox(LauncherPrefs.ZONE_MAP, zones[LauncherPrefs.ZONE_MAP] ?: -1, edit, Modifier.weight(1f).fillMaxWidth(),
+                hint = { OsmMapView(Modifier.fillMaxSize()) },
+                defaultLabel = "Bản đồ OSM (mặc định)",
+                onChange = { pickerFor = LauncherPrefs.ZONE_MAP }, onDefault = { clear(LauncherPrefs.ZONE_MAP) },
+                onClear = { clear(LauncherPrefs.ZONE_MAP) })
         }
     }
     pickerFor?.let { z -> WidgetPicker(onPick = { pickerFor = null; addProvider(it, z) }, onClose = { pickerFor = null }) }
@@ -583,6 +583,15 @@ private fun ZoneBox(
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Text("Ô này: $wDp × $hDp dp (theo DPI máy)", color = LLo, fontSize = 13.sp)
+                if (id >= 0) {
+                    val ctx = LocalContext.current
+                    val info = remember(id) { runCatching { Widgets.manager(ctx).getAppWidgetInfo(id) }.getOrNull() }
+                    if (info != null) {
+                        val lbl = remember(id) { runCatching { info.loadLabel(ctx.packageManager) }.getOrDefault("") }
+                        Text("Đang đặt: $lbl · tối thiểu ${(info.minWidth / sys).toInt()}×${(info.minHeight / sys).toInt()} dp" +
+                            (if (info.resizeMode == 0) " · không co giãn" else ""), color = LLo, fontSize = 13.sp)
+                    }
+                }
                 ZoneAction(defaultLabel, LCyan, onDefault)
                 ZoneAction("Chọn widget khác", LHi, onChange)
                 if (id >= 0) ZoneAction("Bỏ widget", LBad, onClear)
