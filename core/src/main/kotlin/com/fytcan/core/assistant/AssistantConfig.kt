@@ -42,4 +42,6 @@ data class InstalledApp(val label: String, val packageName: String)
 data class AssistantConfig(
     val places: Map<SavedPlace, String> = emptyMap(),
     val custom: List<CustomCommand> = emptyList(),
+    /** Tên các nút Phát nhanh trên màn chính (để AI gọi "bật Nhạc Trịnh"). */
+    val quick: List<String> = emptyList(),
 )

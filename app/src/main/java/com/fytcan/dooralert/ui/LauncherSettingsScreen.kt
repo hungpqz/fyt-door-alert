@@ -34,9 +34,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fytcan.core.Dock
 import com.fytcan.core.DockSlot
-import com.fytcan.core.WidgetFit
+import com.fytcan.core.QuickPreset
+import com.fytcan.dooralert.launcher.Music
+import com.fytcan.dooralert.launcher.NowPlaying
+import com.fytcan.dooralert.launcher.TripMonitor
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Color
-import com.fytcan.dooralert.launcher.Widgets
 import com.fytcan.dooralert.launcher.Apps
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.LauncherPrefs
@@ -77,7 +82,7 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
 
         SectionTitle("Màn chính")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { LauncherBus.edit.value = true; go(Screen.Home) }) { Text("Sửa màn chính (widget, dock)") }
+            Button(onClick = { LauncherBus.edit.value = true; go(Screen.Home) }) { Text("Sửa dock màn chính") }
             OutlinedButton(onClick = { prefs.resetDock() }) { Text("Dock về mặc định") }
         }
         Text("Ô dock hiện tại:", modifier = Modifier.padding(top = 8.dp))
@@ -91,8 +96,8 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
         }
         Text("Giữ lâu một ô dock trên màn chính để đổi app.", modifier = Modifier.padding(top = 4.dp))
 
-        SectionTitle("Cỡ màn và widget")
-        ScreenInfo()
+        SectionTitle("Nhạc và chuyến đi")
+        MusicAndTrip()
 
         SectionTitle("Màn tối")
         Text("Tự vào màn tối khi không chạm:")
@@ -127,40 +132,53 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
     }
 }
 
-/** DPI thật của máy, cỡ hai vùng widget đo trên màn chính, và widget YT Music / Maps có vừa không. */
+/** Quyền đọc bài đang phát, 6 nút Phát nhanh (sửa tại chỗ, không hộp thoại), thông số ước lượng km còn đi được. */
 @Composable
-private fun ScreenInfo() {
+private fun MusicAndTrip() {
     val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val quick by prefs.quick.collectAsState()
+    val allowed = NowPlaying.granted(ctx)
     val dm = ctx.resources.displayMetrics
-    val zones by LauncherBus.zoneSize.collectAsState()
-    val scale = minOf(dm.widthPixels / 1280f, dm.heightPixels / 720f)
-    Text("Màn ${dm.widthPixels}×${dm.heightPixels} px · DPI ${dm.densityDpi} (×${"%.2f".format(dm.density)}) · " +
-        "khung thiết kế 1280×720 co ×${"%.2f".format(scale)}")
-    if (zones.isEmpty()) {
-        Text("Mở màn chính một lần để đo cỡ vùng widget.")
-        return
+    Text("Màn ${dm.widthPixels}×${dm.heightPixels} px · DPI ${dm.densityDpi}")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (allowed) "Khung nhạc: đã có quyền đọc bài đang phát" else "Khung nhạc: CHƯA có quyền đọc thông báo (không hiện được tên bài)")
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = { NowPlaying.openPermission(ctx) }) { Text(if (allowed) "Mở trang quyền" else "Cấp quyền") }
     }
-    val mgr = Widgets.manager(ctx)
-    val pm = ctx.packageManager
-    for ((zone, pkg, name) in listOf(
-        Triple(LauncherPrefs.ZONE_MAP, Dock.MAPS, "Bản đồ"),
-        Triple(LauncherPrefs.ZONE_MUSIC, Dock.YT_MUSIC, "Nhạc"),
-    )) {
-        val (zw, zh) = zones[zone] ?: continue
-        Text("Vùng $name: $zw × $zh dp", modifier = Modifier.padding(top = 6.dp))
-        val list = runCatching { mgr.installedProviders.filter { it.provider.packageName == pkg } }.getOrDefault(emptyList())
-        if (list.isEmpty()) Text("  (chưa cài app hoặc app không có widget)")
-        for (info in list) {
-            val w = (info.minWidth / dm.density).toInt()
-            val h = (info.minHeight / dm.density).toInt()
-            val r = WidgetFit.check(w, h, zw, zh)
-            val label = runCatching { info.loadLabel(pm) }.getOrDefault(info.provider.shortClassName)
-            Text("  • $label: tối thiểu $w × $h dp → ${r.labelVi}",
-                color = if (r == WidgetFit.Result.FITS) Color(0xFF2E7D32) else Color(0xFFC62828))
+    Text("Nút Phát nhanh (đổi lúc xe đứng yên). Đích = link playlist YouTube Music, mã playlist (LM = Bài đã thích) hoặc từ khóa tìm:",
+        modifier = Modifier.padding(top = 8.dp))
+    quick.forEachIndexed { i, p ->
+        var label by remember(p) { mutableStateOf(p.label) }
+        var target by remember(p) { mutableStateOf(p.target) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 6.dp)) {
+            Text("${i + 1}.")
+            OutlinedTextField(label, { label = it }, singleLine = true, label = { Text("Tên nút") }, modifier = Modifier.width(220.dp))
+            OutlinedTextField(target, { target = it }, singleLine = true, label = { Text("Đích") }, modifier = Modifier.width(460.dp))
+            val changed = label != p.label || target != p.target
+            Button(enabled = changed && label.isNotBlank() && target.isNotBlank(),
+                onClick = { prefs.setQuick(i, QuickPreset(label.trim(), target.trim())) }) { Text("Lưu") }
+            OutlinedButton(onClick = { Music.play(ctx, p) }) { Text("Thử") }
         }
     }
-    Text("Widget \"quá to\" vẫn đặt được nhưng có thể bị cắt. Gửi ảnh mục này nếu cần chỉnh bố cục.",
-        modifier = Modifier.padding(top = 4.dp))
+    OutlinedButton(onClick = { prefs.resetQuick() }, modifier = Modifier.padding(top = 6.dp)) { Text("Nút Phát nhanh về mặc định") }
+
+    var tank by remember { mutableStateOf(prefs.tankLiters.toString()) }
+    var l100 by remember { mutableStateOf(prefs.litersPer100.toString()) }
+    Text("Chuyến đi: km còn đi được = % xăng × dung tích bình ÷ mức tiêu hao", modifier = Modifier.padding(top = 10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(tank, { tank = it }, singleLine = true, label = { Text("Bình xăng (lít)") }, modifier = Modifier.width(180.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        OutlinedTextField(l100, { l100 = it }, singleLine = true, label = { Text("Lít / 100 km") }, modifier = Modifier.width(180.dp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        Button(onClick = {
+            tank.replace(',', '.').toFloatOrNull()?.let { prefs.tankLiters = it }
+            l100.replace(',', '.').toFloatOrNull()?.let { prefs.litersPer100 = it }
+            tank = prefs.tankLiters.toString(); l100 = prefs.litersPer100.toString()
+        }) { Text("Lưu") }
+        OutlinedButton(onClick = { TripMonitor.reset() }) { Text("Tính lại chuyến đi") }
+    }
 }
 
 private fun openHomeChooser(ctx: android.content.Context) {

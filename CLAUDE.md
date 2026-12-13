@@ -42,7 +42,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
-               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid lưới widget 4×3, NightAuto),
+               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -62,8 +62,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
-                     thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.13: vùng bản đồ + vùng nhạc theo
-                     bản nháp 2, launcher/Nav dẫn đường + tìm bài), LauncherSettings (có DPI + cỡ widget),
+                     thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.14: bản nháp 3b không widget: khung Đang phát
+                     (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripMeter, TripMonitor)), LauncherSettings (có DPI + cỡ widget),
                      Dashboard (bảng đồng hồ cũ), Settings (mọi cài đặt, log, debug), Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)

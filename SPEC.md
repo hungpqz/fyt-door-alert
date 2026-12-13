@@ -390,6 +390,14 @@ Người dùng chọn làm luôn bản đầy đủ thay vì dò trên xe trư�
   (KeyGroup): trợ lý, media, launcher (màn tối, ngăn app, sửa màn chính, cài đặt), dẫn đường (nhà, công ty, cây xăng),
   mở app bất kỳ, xe.
 
+- **0.14.0 Bản nháp 3b, bỏ widget (2026-12-13, người dùng duyệt):** khối xe | khung "Đang phát" tự vẽ (MediaSession của mọi app
+  qua quyền đọc thông báo, launcher/NowPlaying + MediaListener; ảnh bìa, thanh thời gian, lùi/phát/tiếp) + 6 nút Phát nhanh
+  (core QuickPlay: link/mã playlist YT Music hoặc từ khóa; sửa trong Cài đặt launcher; phím QUICK_1..6) | 4 ô dẫn đường
+  (Về nhà, Công ty hỏi địa chỉ nếu chưa có, Cây xăng, Tìm đường) + thẻ Chuyến đi (core TripMeter, TripMonitor trong
+  MonitorService; km còn đi được = % xăng × bình ÷ L/100). Không ô tìm bài (khó dùng khi lái): bài khác thì nói với Xiaozhi.
+  Xiaozhi thêm công cụ: play_playlist, now_playing, mute, find_nearby, save_place, screen.control; "về nhà" chưa có địa chỉ
+  thì mở ô nhập (nhãn Home của Google Maps không chạy trên màn). Bỏ osmdroid và vùng widget.
+
 ## Lộ trình giao cho Claude Code và CLAUDE.md gợi ý
 
 Giao việc theo từng giai đoạn, mỗi giai đoạn kết thúc bằng một lần thử trên xe. Giai đoạn 1 và 2 phải xong trước vì mọi thứ sau đó dựa vào mã dò được.

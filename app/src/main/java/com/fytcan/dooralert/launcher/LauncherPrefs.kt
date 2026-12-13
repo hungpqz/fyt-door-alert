@@ -3,6 +3,8 @@ package com.fytcan.dooralert.launcher
 import android.content.Context
 import com.fytcan.core.Dock
 import com.fytcan.core.DockSlot
+import com.fytcan.core.QuickPlay
+import com.fytcan.core.QuickPreset
 import com.fytcan.core.WidgetGrid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +52,23 @@ class LauncherPrefs private constructor(ctx: Context) {
         get() = sp.getBoolean(K_ZONES_V2, false)
         set(v) { sp.edit().putBoolean(K_ZONES_V2, v).apply() }
 
+    /** 6 nút Phát nhanh (QuickPlay.encode). */
+    private val _quick = MutableStateFlow(QuickPlay.decode(sp.getString(K_QUICK, null)))
+    val quick: StateFlow<List<QuickPreset>> = _quick
+    fun setQuick(i: Int, p: QuickPreset) {
+        val n = _quick.value.toMutableList().also { it[i] = p }
+        sp.edit().putString(K_QUICK, QuickPlay.encode(n)).apply(); _quick.value = n
+    }
+    fun resetQuick() { sp.edit().remove(K_QUICK).apply(); _quick.value = QuickPlay.DEFAULT }
+
+    /** Ước lượng km còn đi được: dung tích bình (Fiesta 2014: 42 L) và mức tiêu hao L/100 km. */
+    var tankLiters: Float
+        get() = sp.getFloat(K_TANK, 42f)
+        set(v) { sp.edit().putFloat(K_TANK, v.coerceIn(10f, 120f)).apply() }
+    var litersPer100: Float
+        get() = sp.getFloat(K_L100, 6.5f)
+        set(v) { sp.edit().putFloat(K_L100, v.coerceIn(2f, 30f)).apply() }
+
     /** Số phút không chạm thì tự vào màn tối (0 = tắt). */
     private val _nightAuto = MutableStateFlow(sp.getInt(K_NIGHT_AUTO, 0))
     val nightAuto: StateFlow<Int> = _nightAuto
@@ -69,6 +88,9 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_DOCK = "dock"
         private const val K_GRID = "grid"
         private const val K_MAPS_V1 = "grid_maps_v1"
+        private const val K_QUICK = "quick_play"
+        private const val K_TANK = "tank_l"
+        private const val K_L100 = "l_per_100"
         private const val K_ZONE = "zone_"
         private const val K_ZONES_V2 = "zones_v2"
         const val ZONE_MAP = "map"

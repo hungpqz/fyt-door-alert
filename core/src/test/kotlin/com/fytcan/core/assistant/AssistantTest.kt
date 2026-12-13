@@ -75,7 +75,8 @@ class CarToolsTest {
     })
 
     @Test fun listHasAllTools() {
-        val cfg = AssistantConfig(mapOf(SavedPlace.HOME to "12 Lê Lợi"), listOf(CustomCommand("mở camera", "a.b", "Cam")))
+        val cfg = AssistantConfig(mapOf(SavedPlace.HOME to "12 Lê Lợi"), listOf(CustomCommand("mở camera", "a.b", "Cam")),
+            listOf("Bài đã thích", "Nhạc Trịnh", "Bolero", "Lofi chill", "Mix của tôi", "Tiếp tục nghe"))
         val tools = CarTools.list(cfg)
         val names = tools.map { it.jsonObject["name"]!!.jsonPrimitive.content }
         assertTrue(CarTools.PLAY_SONG in names && CarTools.NAVIGATE_SAVED in names && CarTools.CLIMATE in names)
@@ -99,6 +100,12 @@ class CarToolsTest {
         assertEquals(CarCommand.OpenYoutube(null), CarTools.parse(CarTools.YOUTUBE, null).getOrThrow())
         assertEquals(CarCommand.Media(MediaAction.NEXT), CarTools.parse(CarTools.MEDIA, args("action" to "next")).getOrThrow())
         assertEquals(CarCommand.Climate("giảm 2 độ"), CarTools.parse(CarTools.CLIMATE, args("request" to "giảm 2 độ")).getOrThrow())
+        assertEquals(CarCommand.PlayPlaylist("Nhạc Trịnh"), CarTools.parse(CarTools.PLAYLIST, args("name" to "Nhạc Trịnh")).getOrThrow())
+        assertEquals(CarCommand.Mute(false), CarTools.parse(CarTools.MUTE, args("mute" to "off")).getOrThrow())
+        assertEquals(CarCommand.Nearby("cây xăng"), CarTools.parse(CarTools.NEARBY, args("what" to "cây xăng")).getOrThrow())
+        assertEquals(CarCommand.SavePlace(SavedPlace.HOME, "12 Láng Hạ"),
+            CarTools.parse(CarTools.SAVE_PLACE, args("place" to "home", "address" to "12 Láng Hạ")).getOrThrow())
+        assertEquals(CarCommand.Screen(ScreenAction.NIGHT_ON), CarTools.parse(CarTools.SCREEN, args("action" to "night_on")).getOrThrow())
     }
 
     @Test fun parseErrors() {

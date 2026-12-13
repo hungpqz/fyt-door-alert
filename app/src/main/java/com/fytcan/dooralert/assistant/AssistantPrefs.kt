@@ -13,6 +13,7 @@ import java.util.UUID
 
 /** Cài đặt trợ lý Xiaozhi: máy chủ, danh tính máy, địa chỉ đã lưu, lệnh tùy chỉnh. */
 class AssistantPrefs private constructor(ctx: Context) {
+    private val appCtx = ctx.applicationContext
     private val sp = ctx.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 
     /** Địa chỉ OTA: mặc định máy chủ chính thức xiaozhi.me; đổi được sang máy chủ tự dựng. */
@@ -75,7 +76,8 @@ class AssistantPrefs private constructor(ctx: Context) {
         get() = sp.getBoolean(K_MUTE, true)
         set(v) { sp.edit().putBoolean(K_MUTE, v).apply() }
 
-    fun config() = AssistantConfig(_places.value, _custom.value)
+    fun config() = AssistantConfig(_places.value, _custom.value,
+        com.fytcan.dooralert.launcher.LauncherPrefs.get(appCtx).quick.value.map { it.label })
 
     companion object {
         private const val K_OTA = "ota_url"

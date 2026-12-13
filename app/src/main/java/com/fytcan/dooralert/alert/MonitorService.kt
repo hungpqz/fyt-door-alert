@@ -89,6 +89,7 @@ class MonitorService : Service() {
         scope.launch {
             while (isActive) {
                 ObdWidget.updateAll(this@MonitorService)
+                com.fytcan.dooralert.launcher.TripMonitor.tick(System.currentTimeMillis())
                 FuelMonitor.tick(System.currentTimeMillis())?.let { say ->
                     Log.i("DoorAlert", "Cảnh báo xăng: $say")
                     if (LauncherPrefs.get(this@MonitorService).fuelVoice.value) fuelVoice.speak(say)

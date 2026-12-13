@@ -15,6 +15,15 @@ import com.fytcan.core.assistant.AppMatcher
 import com.fytcan.core.assistant.CarCommand
 import com.fytcan.core.assistant.InstalledApp
 import com.fytcan.core.assistant.MediaAction
+import com.fytcan.core.assistant.ScreenAction
+import com.fytcan.core.assistant.Vn
+import com.fytcan.core.QuickPlay
+import com.fytcan.core.QuickPreset
+import com.fytcan.dooralert.launcher.LauncherBus
+import com.fytcan.dooralert.launcher.LauncherPrefs
+import com.fytcan.dooralert.launcher.Music
+import com.fytcan.dooralert.launcher.Nav
+import com.fytcan.dooralert.launcher.NowPlaying
 import com.fytcan.core.assistant.ToolResult
 import com.fytcan.dooralert.Graph
 import com.fytcan.dooralert.alert.DoorAlertService
@@ -51,11 +60,12 @@ class CarToolExecutor(private val ctx: Context) {
             is CarCommand.Navigate -> navigate(cmd.destination, cmd.destination)
             is CarCommand.NavigateSaved -> {
                 val manual = prefs.places.value[cmd.place].orEmpty().trim()
-                when (val target = cmd.place.navTarget(manual)) {
-                    null -> ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Hãy nhập trong app DoorAlert, mục Trợ lý giọng nói.", true)
-                    // Không nhập tay: Google Maps tự dùng Nhà riêng/Cơ quan đã lưu trong tài khoản.
-                    else -> navigate(target, if (manual.isEmpty()) "${cmd.place.labelVi} (đã lưu trong Google Maps)" else "${cmd.place.labelVi} ($manual)")
-                }
+                if (manual.isEmpty()) {
+                    // Nhãn "Home"/"Work" của Google Maps không chạy trên màn xe: hỏi địa chỉ trên màn chính.
+                    LauncherBus.askPlace.value = cmd.place.id
+                    Nav.showHome(ctx)
+                    ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Đã mở ô nhập địa chỉ trên màn, hoặc nói 'lưu địa chỉ ${cmd.place.labelVi.lowercase()} là ...'.", true)
+                } else navigate(manual, "${cmd.place.labelVi} ($manual)")
             }
             is CarCommand.SetVolume -> setVolume(cmd.percent)
             is CarCommand.ChangeVolume -> setVolume(volumePercent() + cmd.deltaPercent)
@@ -63,6 +73,18 @@ class CarToolExecutor(private val ctx: Context) {
             is CarCommand.OpenApp -> openApp(cmd.name)
             is CarCommand.CarStatus -> ToolResult(carStatus())
             is CarCommand.Climate -> climate(cmd.request)
+            is CarCommand.PlayPlaylist -> playlist(cmd.name)
+            is CarCommand.NowPlaying -> nowPlaying()
+            is CarCommand.Mute -> {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (cmd.on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
+                ToolResult(if (cmd.on) "Đã tắt tiếng nhạc." else "Đã bật lại tiếng, âm lượng ${volumePercent()}%.")
+            }
+            is CarCommand.Nearby -> nearby(cmd.what)
+            is CarCommand.SavePlace -> {
+                prefs.setPlace(cmd.place, cmd.address.trim())
+                ToolResult("Đã lưu địa chỉ ${cmd.place.labelVi}: ${cmd.address.trim()}.")
+            }
+            is CarCommand.Screen -> screen(cmd.action)
         }
     }
 
@@ -99,6 +121,44 @@ class CarToolExecutor(private val ctx: Context) {
         return ToolResult(plan.say + "." + status)
     }
 
+    private fun playlist(name: String): ToolResult {
+        val quick = LauncherPrefs.get(ctx).quick.value
+        val p = QuickPlay.match(name, quick)
+            ?: if (Vn.fold(name).let { "da thich" in it || "yeu thich" in it || "liked" in it }) QuickPreset("Bài đã thích", QuickPlay.LIKED) else null
+        if (p != null) return Music.play(ctx, p)?.let { ToolResult(it) } ?: ToolResult("Máy chưa cài YouTube Music.", true)
+        return Music.playQuery(ctx, "playlist $name")?.let { ToolResult(it) } ?: ToolResult("Máy chưa cài YouTube Music.", true)
+    }
+
+    private fun nowPlaying(): ToolResult {
+        if (!NowPlaying.granted(ctx)) return ToolResult("Chưa có quyền đọc bài đang phát (cấp quyền đọc thông báo trong Cài đặt launcher).", true)
+        val t = NowPlaying.track.value ?: return ToolResult("Hiện không có bài nào đang phát.")
+        val state = if (t.playing) "Đang phát" else "Đang tạm dừng"
+        return ToolResult("$state: ${t.title}" + (if (t.artist.isNotBlank()) " - ${t.artist}" else "") + ".")
+    }
+
+    private fun nearby(what: String): ToolResult {
+        val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what)))
+        if (start(Intent(geo).setPackage(MAPS)) || start(geo)) return ToolResult("Đã mở bản đồ tìm $what gần đây.")
+        return ToolResult("Máy chưa cài Google Maps.", true)
+    }
+
+    private fun screen(a: ScreenAction): ToolResult {
+        when (a) {
+            ScreenAction.NIGHT_ON -> { LauncherBus.night.value = true; Nav.showHome(ctx) }
+            ScreenAction.NIGHT_OFF -> LauncherBus.night.value = false
+            ScreenAction.HOME -> { LauncherBus.night.value = false; LauncherBus.goto.value = "Home"; Nav.showHome(ctx) }
+            ScreenAction.ALL_APPS -> { LauncherBus.goto.value = "Home"; LauncherBus.drawer.value = true; Nav.showHome(ctx) }
+            ScreenAction.LAUNCHER_SETTINGS -> { LauncherBus.goto.value = "LauncherSettings"; Nav.showHome(ctx) }
+        }
+        return ToolResult(when (a) {
+            ScreenAction.NIGHT_ON -> "Đã bật màn tối."
+            ScreenAction.NIGHT_OFF -> "Đã tắt màn tối."
+            ScreenAction.HOME -> "Đã về màn chính."
+            ScreenAction.ALL_APPS -> "Đã mở danh sách app."
+            ScreenAction.LAUNCHER_SETTINGS -> "Đã mở cài đặt launcher."
+        })
+    }
+
     private fun playSong(q: String): ToolResult {
         // 1) Phát luôn theo tìm kiếm (cách trợ lý giọng nói chuẩn của Android).
         val play = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
@@ -115,16 +175,13 @@ class CarToolExecutor(private val ctx: Context) {
     }
 
     private fun media(a: MediaAction): ToolResult {
-        val code = when (a) {
-            MediaAction.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
-            MediaAction.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
-            MediaAction.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
-            MediaAction.PREVIOUS -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
-        }
-        val t = SystemClock.uptimeMillis()
-        am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0))
-        am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0))
-        return ToolResult("Đã gửi lệnh ${a.name.lowercase()} cho trình phát nhạc.")
+        Music.control(ctx, a.name.lowercase())
+        return ToolResult(when (a) {
+            MediaAction.PLAY -> "Đã phát tiếp."
+            MediaAction.PAUSE -> "Đã dừng nhạc."
+            MediaAction.NEXT -> "Đã chuyển bài tiếp."
+            MediaAction.PREVIOUS -> "Đã quay lại bài trước."
+        })
     }
 
     private fun navigate(dest: String, spoken: String): ToolResult {

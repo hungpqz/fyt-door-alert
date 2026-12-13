@@ -10,7 +10,6 @@ junit = "4.13.2"
 serialization = "1.7.3"
 concentus = "1.0.2"
 okhttp = "4.12.0"
-osmdroid = "6.1.20"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -30,7 +29,6 @@ junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 concentus = { module = "io.github.jaredmdobson:concentus", version.ref = "concentus" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
-osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

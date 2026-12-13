@@ -23,11 +23,20 @@ sealed interface CarCommand {
     data class OpenYoutube(val query: String?) : CarCommand
     data class OpenApp(val name: String) : CarCommand
     data object CarStatus : CarCommand
+    data class PlayPlaylist(val name: String) : CarCommand
+    data object NowPlaying : CarCommand
+    data class Mute(val on: Boolean) : CarCommand
+    data class Nearby(val what: String) : CarCommand
+    data class SavePlace(val place: SavedPlace, val address: String) : CarCommand
+    data class Screen(val action: ScreenAction) : CarCommand
     /** Điều hòa: xe chưa hỗ trợ (app chỉ đọc CAN). Vẫn khai báo để AI trả lời đúng thay vì bịa. */
     data class Climate(val request: String) : CarCommand
 }
 
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS }
+
+/** Lệnh màn hình launcher: màn tối, về màn chính, ngăn app, cài đặt launcher. */
+enum class ScreenAction { NIGHT_ON, NIGHT_OFF, HOME, ALL_APPS, LAUNCHER_SETTINGS }
 
 /**
  * Danh sách công cụ MCP mà app khai báo với máy chủ Xiaozhi (tên theo kiểu "self.*" của firmware gốc)
@@ -44,12 +53,23 @@ object CarTools {
     const val OPEN_APP = "self.app.open"
     const val CAR_STATUS = "self.car.get_status"
     const val CLIMATE = "self.car.climate"
+    const val PLAYLIST = "self.music.play_playlist"
+    const val NOW_PLAYING = "self.music.now_playing"
+    const val MUTE = "self.audio_speaker.mute"
+    const val NEARBY = "self.navigation.find_nearby"
+    const val SAVE_PLACE = "self.navigation.save_place"
+    const val SCREEN = "self.screen.control"
 
     fun list(config: AssistantConfig): JsonArray = buildJsonArray {
         add(tool(PLAY_SONG,
             "Play a song, artist, album or playlist on YouTube Music. Use when the user says e.g. " +
                 "'mở bài ...', 'phát nhạc ...', 'nghe bài ...', 'bật nhạc của ca sĩ ...'.",
             props = mapOf("query" to str("Song title and/or artist, as spoken by the user")), required = listOf("query")))
+        val quick = if (config.quick.isEmpty()) "" else " Quick buttons: " + config.quick.joinToString { "'$it'" } + "."
+        add(tool(PLAYLIST,
+            "Play a playlist or mix on YouTube Music ('mở playlist ...', 'bật nhạc Trịnh', 'nghe bài đã thích').$quick",
+            props = mapOf("name" to str("Playlist / quick button name as spoken")), required = listOf("name")))
+        add(tool(NOW_PLAYING, "Tell which song is playing now ('bài gì đây').", props = emptyMap()))
         add(tool(MEDIA,
             "Control the music that is playing: play, pause, next track, previous track " +
                 "('dừng nhạc', 'bài tiếp', 'bài trước', 'phát tiếp').",
@@ -70,6 +90,15 @@ object CarTools {
         add(tool(CHANGE_VOLUME,
             "Turn the media volume up or down ('to lên', 'nhỏ lại', 'tăng âm lượng'). Use +10 or -10 when no amount is given.",
             props = mapOf("delta" to intSchema("Change in percent, -100..100", -100, 100)), required = listOf("delta")))
+        add(tool(MUTE, "Mute or unmute music ('tắt tiếng', 'bật tiếng').",
+            props = mapOf("mute" to enumStr("on = mute, off = unmute", listOf("on", "off"))), required = listOf("mute")))
+        add(tool(NEARBY, "Show nearby places on Google Maps ('cây xăng gần đây', 'tìm chỗ đỗ xe', 'quán cà phê gần nhất').",
+            props = mapOf("what" to str("Kind of place, Vietnamese, e.g. 'cây xăng'")), required = listOf("what")))
+        add(tool(SAVE_PLACE, "Save the address of home/work/school ('lưu địa chỉ nhà là ...').",
+            props = mapOf("place" to enumStr("home | work | school", SavedPlace.entries.map { it.id }), "address" to str("Address")),
+            required = listOf("place", "address")))
+        add(tool(SCREEN, "Car screen: night mode (black screen, big clock) on/off, home screen, all apps, launcher settings.",
+            props = mapOf("action" to enumStr("action", ScreenAction.entries.map { it.name.lowercase() })), required = listOf("action")))
         add(tool(YOUTUBE,
             "Open YouTube to watch videos, optionally searching for something ('mở YouTube', 'xem video ...').",
             props = mapOf("query" to str("What to search for; empty to just open YouTube"))))
@@ -114,6 +143,15 @@ object CarTools {
                 OPEN_APP -> CarCommand.OpenApp(need("name"))
                 CAR_STATUS -> CarCommand.CarStatus
                 CLIMATE -> CarCommand.Climate(s("request") ?: "")
+                PLAYLIST -> CarCommand.PlayPlaylist(need("name"))
+                NOW_PLAYING -> CarCommand.NowPlaying
+                MUTE -> CarCommand.Mute(s("mute")?.lowercase().let { it == null || it == "on" || it == "true" || it == "1" })
+                NEARBY -> CarCommand.Nearby(need("what"))
+                SAVE_PLACE -> CarCommand.SavePlace(
+                    SavedPlace.parse(need("place")) ?: throw IllegalArgumentException("Không có địa điểm tên ${s("place")}"), need("address"))
+                SCREEN -> CarCommand.Screen(
+                    ScreenAction.entries.firstOrNull { it.name.equals(need("action"), true) }
+                        ?: throw IllegalArgumentException("Không hiểu lệnh màn hình ${s("action")}"))
                 else -> throw NoSuchElementException("Không có công cụ $name")
             }
         }
@@ -143,7 +181,8 @@ object CarTools {
 /** Sau lệnh mở app/nhạc/bản đồ thì kết thúc hội thoại để không giành loa và màn với app vừa mở. */
 fun CarCommand.endsConversation(): Boolean = when (this) {
     is CarCommand.PlaySong, is CarCommand.Navigate, is CarCommand.NavigateSaved,
-    is CarCommand.OpenYoutube, is CarCommand.OpenApp -> true
+    is CarCommand.OpenYoutube, is CarCommand.OpenApp, is CarCommand.PlayPlaylist, is CarCommand.Nearby -> true
+    is CarCommand.Screen -> action == ScreenAction.NIGHT_ON
     is CarCommand.Media -> action == MediaAction.PLAY || action == MediaAction.NEXT || action == MediaAction.PREVIOUS
     else -> false
 }
