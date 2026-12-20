@@ -109,7 +109,7 @@ object Autostart {
         runCatching { js.schedule(job) }.onFailure { Log.e(TAG, "Không đặt được job canh chừng", it) }
     }
 
-    fun logFile(c: Context) = File(c.getExternalFilesDir(null), "start_log.txt")
+    fun logFile(c: Context) = File(com.fytcan.dooralert.AppDirs.data(c), "start_log.txt")
 
     /** Các dòng gần nhất (mới nhất trước). */
     fun recent(c: Context, n: Int = 8): List<String> =

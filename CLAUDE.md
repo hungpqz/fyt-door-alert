@@ -29,6 +29,12 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   dùng các lệnh đã xác nhận (Settings.airConfirmed, cách gửi Settings.airSend): CarToolExecutor.climate +
   core/assistant/ClimatePlan (câu nói → số lần bấm). Mỗi lần thử ghi canlog/air_test_*.txt. Dashboard chỉ hiển thị.
 - Không sửa firmware, config.txt, không yêu cầu root cho tính năng chính.
+- Ngoại lệ người dùng đã duyệt (2026-12-20): bản "sys" (flavor sys, gói com.fytcan.dooralert.sys) khai báo
+  android.uid.system, ký bằng khóa platform thử nghiệm CÔNG KHAI của AOSP (app/platform-aosp-testkey.jks; firmware
+  máy này khớp khóa, kiểm bằng Chẩn đoán → FirmwareKeyTest). Cài như app thường (không ghi phân vùng hệ thống).
+  Quyền hệ thống CHỈ dùng để quản lý cửa sổ: ngăn PiP ghim của FYT (launcher/PinnedPip: thuộc tính sys.lsec.*,
+  persist.launcher.packagename, setPinnedStackVisible, forceStopPackage app trong ngăn ghim) và tắt/bật bản thường
+  (update/SettingsTransfer). Mọi luật CAN/OBD ở trên giữ nguyên cho cả hai bản. Bản normal giữ nguyên như cũ.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
 
@@ -42,7 +48,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
-               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
+               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle), PlatformKey, TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
                assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -57,9 +63,12 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
-- app/ .../launcher/ LauncherPrefs (dock, lưới widget, màn tối), FuelMonitor (MonitorService gọi mỗi giây),
+- app/ .../launcher/ PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống), Switcher (chuyển nhanh: phím/Xiaozhi,
+                     core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển), FuelMonitor (MonitorService gọi mỗi giây),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
-- app/ .../update/   Updater (tự cập nhật từ repo release công khai)
+- app/ .../update/   Updater (tự cập nhật từ repo release công khai: version.json / version-sys.json; bản thường cài được bản hệ thống),
+                     SettingsTransfer (xuất/nhập cài đặt giữa hai bản, tắt/bật bản thường)
+- app/ .../          AppDirs (thư mục dữ liệu: bộ nhớ ngoài riêng, không ghi được thì bộ nhớ trong)
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests (FirmwareKeyTest: firmware có ký bằng khóa AOSP công khai không, core PlatformKey), mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
                      thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.14: bản nháp 3b không widget: khung Đang phát
@@ -69,14 +78,14 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)
 
 ## Lệnh
-- Build: ./gradlew assembleDebug
+- Build: ./gradlew assembleNormalDebug assembleSysDebug  (APK: app/build/outputs/apk/{normal,sys}/debug/)
 - Test logic: ./gradlew :core:test   (Test app: ./gradlew testDebugUnitTest)
-- Cài: adb install -r app/build/outputs/apk/debug/app-debug.apk
+- Cài: adb install -r app/build/outputs/apk/normal/debug/app-normal-debug.apk
 - Overlay: adb shell appops set com.fytcan.dooralert SYSTEM_ALERT_WINDOW allow
 - Log: adb logcat -s DoorAlert:* SyuBridge:*
 
 ## Ghi chú
 - Mã từ xe khác (Focus/Hiworld, 308/Raise) chỉ để tham khảo, không dùng làm mặc định.
 - Ghi mọi mã đã xác minh trên xe vào docs/device/codes.md.
-- CI: .github/workflows/build.yml build APK mỗi lần push main và đăng ở release "latest".
+- CI: .github/workflows/build.yml build 2 APK (DoorAlert-debug.apk, DoorAlert-sys.apk) mỗi lần push main và đăng ở release "latest".
 - Việc tiếp theo hợp lý: dashboard phụ (GĐ4) dùng mã trong labels.json.

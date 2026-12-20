@@ -104,6 +104,9 @@ import com.fytcan.dooralert.launcher.Nav
 import com.fytcan.dooralert.launcher.Music
 import com.fytcan.dooralert.launcher.NowPlaying
 import com.fytcan.dooralert.launcher.TripMonitor
+import com.fytcan.dooralert.launcher.PinnedPip
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.fytcan.core.TripMeter
 import com.fytcan.core.FuelSource
 import com.fytcan.core.TripRecorder
@@ -250,6 +253,14 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         }
     }
 
+    // Khung giữa: app chạy thật trong ngăn PiP ghim (bản hệ thống) hoặc khung Đang phát.
+    val panelApp by prefs.panelApp.collectAsState()
+    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING
+    // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
+    LaunchedEffect(hostApp) {
+        if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
+    }
+
     val d = data ?: Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 0)
     val fuelPct = fuel.pct ?: d.fuel?.value
     val gearAlert = !Settings.canDrawOverlays(ctx) || update is Updater.State.Available
@@ -275,7 +286,14 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CarCard(d, Modifier.width(270.dp).fillMaxHeight())
-                MediaPanel(Modifier.weight(1f).fillMaxHeight())
+                if (hostApp) {
+                    AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
+                        TripMonitor.summary.collectAsState().value == null &&
+                        !(fuelPct != null && fuel.warning && !fuel.dismissed),
+                        modifier = Modifier.weight(1f).fillMaxHeight())
+                } else {
+                    MediaPanel(Modifier.weight(1f).fillMaxHeight())
+                }
                 SidePanel(fuelPct, onAskPlace = { askPlace = it }, Modifier.width(330.dp).fillMaxHeight())
             }
             DockBar(edit, onAllApps = { drawer = true })
@@ -446,6 +464,63 @@ private fun CarCard(d: DashData, modifier: Modifier) {
 
 private val LRed = Color(0xFFF87171)
 private val QuickColors = listOf(0xFF7C2D52, 0xFF5B3A8C, 0xFF7A4A1E, 0xFF1E5A7A, 0xFF2F6B4F, 0xFF3A4A8C).map { Color(it) }
+
+/**
+ * Khung giữa chứa app thật (YouTube Music / Maps) bằng ngăn PiP ghim của firmware FYT (bản hệ thống).
+ * Khung Compose chỉ là chỗ giữ: đo vị trí trên màn rồi nhờ firmware đặt app đè đúng chỗ đó.
+ * Ẩn ngăn ghim khi màn chính bị che (app khác, ngăn app, màn tối, hộp thoại, bảng tổng kết).
+ */
+@Composable
+private fun AppPanel(pkg: String, show: Boolean, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var resumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            resumed = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    var rect by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var tries by remember { mutableStateOf(0) }
+    val want = show && resumed && rect != null
+    LaunchedEffect(want, rect, pkg, tries) {
+        if (want) {
+            delay(300)
+            if (PinnedPip.shownPackage != pkg || tries > 0) PinnedPip.show(ctx, pkg, rect!!)
+        } else {
+            // Mở app vào ngăn ghim có thể làm màn chính tạm mất "resumed": chờ qua lúc đó rồi mới ẩn.
+            val since = android.os.SystemClock.uptimeMillis() - PinnedPip.lastShowUptime
+            delay(if (since < 3_000) 3_300 - since else 300)
+            PinnedPip.hide()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { PinnedPip.hide() } }
+    val label = remember(pkg) { Apps.label(ctx, pkg) }
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
+            .onGloballyPositioned { c ->
+                val b = c.boundsInWindow()
+                val onScreen = IntArray(2).also { view.getLocationOnScreen(it) }
+                val inWindow = IntArray(2).also { view.getLocationInWindow(it) }
+                val dx = onScreen[0] - inWindow[0]; val dy = onScreen[1] - inWindow[1]
+                val r = android.graphics.Rect(b.left.toInt() + dx, b.top.toInt() + dy, b.right.toInt() + dx, b.bottom.toInt() + dy)
+                if (r.width() > 0 && r.height() > 0 && r != rect) rect = r
+            }
+            .clickable { tries++ }
+            .padding(22.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(if (pkg == PinnedPip.MAPS) LIcons.Nav else LIcons.Music, null, tint = LLo, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("Đang mở $label…", color = LHi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("Không thấy app hiện ở đây thì chạm để mở lại.", color = LLo, fontSize = 13.sp)
+        PinnedPip.lastError?.let { Text(it, color = LBad, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
 
 @Composable
 private fun MediaPanel(modifier: Modifier) {

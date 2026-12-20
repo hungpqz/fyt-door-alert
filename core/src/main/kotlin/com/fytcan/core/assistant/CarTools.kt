@@ -36,7 +36,8 @@ sealed interface CarCommand {
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS }
 
 /** Lệnh màn hình launcher: màn tối, về màn chính, ngăn app, cài đặt launcher. */
-enum class ScreenAction { NIGHT_ON, NIGHT_OFF, HOME, ALL_APPS, LAUNCHER_SETTINGS }
+/** GAUGES = bảng đồng hồ (tốc độ, vòng tua, xăng); MAPS / MUSIC = chuyển hẳn sang app; SWITCH_NEXT = màn kế tiếp trong vòng chuyển. */
+enum class ScreenAction { NIGHT_ON, NIGHT_OFF, HOME, ALL_APPS, LAUNCHER_SETTINGS, GAUGES, MAPS, MUSIC, SWITCH_NEXT }
 
 /**
  * Danh sách công cụ MCP mà app khai báo với máy chủ Xiaozhi (tên theo kiểu "self.*" của firmware gốc)
@@ -97,7 +98,9 @@ object CarTools {
         add(tool(SAVE_PLACE, "Save the address of home/work/school ('lưu địa chỉ nhà là ...').",
             props = mapOf("place" to enumStr("home | work | school", SavedPlace.entries.map { it.id }), "address" to str("Address")),
             required = listOf("place", "address")))
-        add(tool(SCREEN, "Car screen: night mode (black screen, big clock) on/off, home screen, all apps, launcher settings.",
+        add(tool(SCREEN, "Car screen: night mode (black screen, big clock) on/off, home screen, all apps, launcher settings; " +
+            "switch the screen to the gauges (speed, rpm, fuel: 'chuyển sang đồng hồ'), to Google Maps ('chuyển sang bản đồ'), " +
+            "to YouTube Music ('chuyển sang nhạc'), or to the next screen in the cycle ('chuyển màn hình').",
             props = mapOf("action" to enumStr("action", ScreenAction.entries.map { it.name.lowercase() })), required = listOf("action")))
         add(tool(YOUTUBE,
             "Open YouTube to watch videos, optionally searching for something ('mở YouTube', 'xem video ...').",

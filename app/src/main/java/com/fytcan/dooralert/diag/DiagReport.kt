@@ -14,7 +14,7 @@ object DiagReport {
             arr.put(JSONObject().put("id", t.id).put("title", t.title)
                 .put("status", r.status.name).put("detail", r.detail))
         }
-        val f = File(context.getExternalFilesDir(null), "diag_report.json")
+        val f = File(com.fytcan.dooralert.AppDirs.data(context), "diag_report.json")
         f.writeText(JSONObject().put("time", System.currentTimeMillis()).put("results", arr).toString(2))
         return f
     }

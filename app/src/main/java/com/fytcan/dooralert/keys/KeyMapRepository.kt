@@ -12,7 +12,7 @@ import java.io.File
 
 /** Phím xe đã gán, lưu ở files/keymap.json. */
 class KeyMapRepository(context: Context) {
-    val file = File(context.getExternalFilesDir(null), "keymap.json")
+    val file = File(com.fytcan.dooralert.AppDirs.data(context), "keymap.json")
     private val _map = MutableStateFlow(load())
     val map: StateFlow<Map<Int, KeyBinding>> = _map
 

@@ -68,5 +68,5 @@ object Graph {
         boardInst = null
     }
 
-    fun replayFile(ctx: Context) = File(ctx.getExternalFilesDir(null), "replay.csv")
+    fun replayFile(ctx: Context) = File(com.fytcan.dooralert.AppDirs.data(ctx), "replay.csv")
 }

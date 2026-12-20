@@ -7,7 +7,7 @@ import java.io.File
 
 /** labels.json: tên do bạn đặt cho từng module:code ("Cửa lái", "Điện áp"…). */
 class Labels(context: Context) {
-    val file = File(context.getExternalFilesDir(null), "labels.json")
+    val file = File(com.fytcan.dooralert.AppDirs.data(context), "labels.json")
     private val map: MutableMap<String, String> = load()
 
     @Synchronized

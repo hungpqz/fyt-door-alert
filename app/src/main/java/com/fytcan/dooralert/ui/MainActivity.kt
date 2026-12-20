@@ -76,6 +76,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Vòng chuyển nhanh: báo màn đang hiện (màn chính / bảng đồng hồ).
+                LaunchedEffect(screen) {
+                    com.fytcan.dooralert.launcher.Switcher.onAppScreen(
+                        when (screen) {
+                            Screen.Home -> com.fytcan.core.SwitchTarget.HOME
+                            Screen.Dashboard -> com.fytcan.core.SwitchTarget.GAUGES
+                            else -> null
+                        },
+                    )
+                }
                 val fullScreen = screen == Screen.Touch || screen == Screen.Display || screen == Screen.Home ||
                     screen == Screen.Dashboard
                 Scaffold(
@@ -128,11 +138,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Autostart.applyRecents(this, false)
+        com.fytcan.dooralert.launcher.Switcher.onAppScreen(
+            when (screen) {
+                Screen.Home -> com.fytcan.core.SwitchTarget.HOME
+                Screen.Dashboard -> com.fytcan.core.SwitchTarget.GAUGES
+                else -> null
+            },
+        )
     }
 
     /** Rời app: ẩn khỏi danh sách gần đây để nút "Xóa hết" không đụng tới DoorAlert. */
     override fun onStop() {
         super.onStop()
+        com.fytcan.dooralert.launcher.Switcher.onAppHidden()
         runCatching { Widgets.host(this).stopListening() }
         if (Graph.settings(this).hideFromRecents) Autostart.applyRecents(this, true)
     }

@@ -15,11 +15,29 @@ android {
         // CI truyền -PciBuild=<số lần chạy> để versionCode luôn tăng (cần cho tự cập nhật).
         val ciBuild = (project.findProperty("ciBuild") as String?)?.toIntOrNull()
         versionCode = if (ciBuild != null) 1000 + ciBuild else 19
-        versionName = "0.15.1" + (ciBuild?.let { "-b$it" } ?: "")
+        versionName = "0.16.0" + (ciBuild?.let { "-b$it" } ?: "")
         // Nơi app tìm bản mới: thư mục release công khai chứa version.json + DoorAlert-debug.apk.
         val updateBase = (project.findProperty("updateBase") as String?)
             ?: "https://github.com/hungpqz/fyt-door-alert-releases/releases/download/latest/"
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
+    }
+
+    // Hai bản:
+    // - normal: app thường (com.fytcan.dooralert), như trước.
+    // - sys: app hệ thống (com.fytcan.dooralert.sys), android.uid.system, ký bằng khóa platform thử nghiệm
+    //   CÔNG KHAI của AOSP (firmware FYT UIS7862 được build bằng khóa này: bài Chẩn đoán "Khóa ký firmware").
+    //   Dùng để quản lý ngăn PiP ghim của FYT (khung YouTube Music / Maps như launcher gốc).
+    flavorDimensions += "dist"
+    productFlavors {
+        create("normal") {
+            dimension = "dist"
+            buildConfigField("String", "UPDATE_JSON", "\"version.json\"")
+        }
+        create("sys") {
+            dimension = "dist"
+            applicationIdSuffix = ".sys"
+            buildConfigField("String", "UPDATE_JSON", "\"version-sys.json\"")
+        }
     }
 
     // Khóa debug cố định trong repo: APK build trên máy bạn và trên GitHub Actions cùng chữ ký,
@@ -29,6 +47,14 @@ android {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        // Khóa platform thử nghiệm công khai của AOSP (build/target/product/security/platform.*),
+        // SHA-256 C8:A2:E9:BC…51:19:2A:B8. Không phải bí mật: ai cũng tải được từ mã nguồn Android.
+        create("platform") {
+            storeFile = file("platform-aosp-testkey.jks")
+            storePassword = "android"
+            keyAlias = "platform"
             keyPassword = "android"
         }
     }
@@ -52,6 +78,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// Bản sys ký bằng khóa platform, bản normal giữ khóa debug cố định trong repo.
+androidComponents {
+    onVariants(selector().withFlavor("dist" to "sys")) { v ->
+        v.signingConfig?.setConfig(android.signingConfigs.getByName("platform"))
     }
 }
 

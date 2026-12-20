@@ -1,6 +1,8 @@
 package com.fytcan.dooralert.assistant
 
 import android.app.SearchManager
+import com.fytcan.core.SwitchTarget
+import com.fytcan.dooralert.launcher.Switcher
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -149,6 +151,10 @@ class CarToolExecutor(private val ctx: Context) {
             ScreenAction.HOME -> { LauncherBus.night.value = false; LauncherBus.goto.value = "Home"; Nav.showHome(ctx) }
             ScreenAction.ALL_APPS -> { LauncherBus.goto.value = "Home"; LauncherBus.drawer.value = true; Nav.showHome(ctx) }
             ScreenAction.LAUNCHER_SETTINGS -> { LauncherBus.goto.value = "LauncherSettings"; Nav.showHome(ctx) }
+            ScreenAction.GAUGES -> Switcher.go(ctx, SwitchTarget.GAUGES)
+            ScreenAction.MAPS -> Switcher.go(ctx, SwitchTarget.MAPS)
+            ScreenAction.MUSIC -> Switcher.go(ctx, SwitchTarget.MUSIC)
+            ScreenAction.SWITCH_NEXT -> return ToolResult("Đã chuyển sang ${Switcher.next(ctx).labelVi}.")
         }
         return ToolResult(when (a) {
             ScreenAction.NIGHT_ON -> "Đã bật màn tối."
@@ -156,6 +162,10 @@ class CarToolExecutor(private val ctx: Context) {
             ScreenAction.HOME -> "Đã về màn chính."
             ScreenAction.ALL_APPS -> "Đã mở danh sách app."
             ScreenAction.LAUNCHER_SETTINGS -> "Đã mở cài đặt launcher."
+            ScreenAction.GAUGES -> "Đã chuyển sang bảng đồng hồ."
+            ScreenAction.MAPS -> "Đã chuyển sang Google Maps."
+            ScreenAction.MUSIC -> "Đã chuyển sang YouTube Music."
+            ScreenAction.SWITCH_NEXT -> ""
         })
     }
 

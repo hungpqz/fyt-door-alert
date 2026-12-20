@@ -96,6 +96,15 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) {
         }
         Text("Giữ lâu một ô dock trên màn chính để đổi app.", modifier = Modifier.padding(top = 4.dp))
 
+        SectionTitle("Khung giữa màn chính")
+        PanelSettings()
+
+        SectionTitle("Chuyển nhanh bằng một phím")
+        SwitchSettings()
+
+        SectionTitle("Bản hệ thống")
+        SystemEditionSettings()
+
         SectionTitle("Nhạc và chuyến đi")
         MusicAndTrip()
 

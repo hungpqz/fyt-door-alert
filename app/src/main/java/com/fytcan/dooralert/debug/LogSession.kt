@@ -157,7 +157,7 @@ object LogSession {
         val air = probe?.let { p ->
             val text = p.report()
             runCatching {
-                val dir = csv?.parentFile ?: File(c.getExternalFilesDir(null), "canlog").apply { mkdirs() }
+                val dir = csv?.parentFile ?: File(com.fytcan.dooralert.AppDirs.data(c), "canlog").apply { mkdirs() }
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
                 File(dir, "air_probe_$stamp.txt").writeText("File log: ${csv?.name ?: "(không có)"}\n\n$text")
             }.onFailure { Log.e(TAG, "Không lưu được kết quả dò AC", it) }
@@ -172,7 +172,7 @@ object LogSession {
 
     private fun save(c: Context, csv: File?, summary: List<StepRecorder.StepSummary>, steps: List<ActionStep>): String {
         val labels = Graph.labels(c)
-        val dir = csv?.parentFile ?: File(c.getExternalFilesDir(null), "canlog").apply { mkdirs() }
+        val dir = csv?.parentFile ?: File(com.fytcan.dooralert.AppDirs.data(c), "canlog").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val arr = JSONArray()
         val txt = StringBuilder("Ghi log theo checklist $stamp\nFile log: ${csv?.name ?: "(không có)"}\n\n")

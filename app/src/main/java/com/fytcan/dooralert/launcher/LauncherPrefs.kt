@@ -5,6 +5,8 @@ import com.fytcan.core.Dock
 import com.fytcan.core.DockSlot
 import com.fytcan.core.QuickPlay
 import com.fytcan.core.QuickPreset
+import com.fytcan.core.SwitchCycle
+import com.fytcan.core.SwitchTarget
 import com.fytcan.core.WidgetGrid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +86,24 @@ class LauncherPrefs private constructor(ctx: Context) {
     val fuelVoice: StateFlow<Boolean> = _fuelVoice
     fun setFuelVoice(v: Boolean) { sp.edit().putBoolean(K_FUEL_VOICE, v).apply(); _fuelVoice.value = v }
 
+    /** Vòng của phím / lệnh "Chuyển vòng". */
+    private val _switchOrder = MutableStateFlow(SwitchCycle.decode(sp.getString(K_SWITCH, null)))
+    val switchOrder: StateFlow<List<SwitchTarget>> = _switchOrder
+    fun setSwitchOrder(l: Collection<SwitchTarget>) {
+        val v = SwitchCycle.decode(SwitchCycle.encode(l))
+        sp.edit().putString(K_SWITCH, SwitchCycle.encode(v)).apply(); _switchOrder.value = v
+    }
+
+    /**
+     * Khung giữa màn chính: [PANEL_NOW_PLAYING] = khung Đang phát của DoorAlert, hoặc tên gói app chạy thật
+     * trong khung (ngăn PiP ghim, chỉ bản hệ thống). Mặc định: YouTube Music ở bản hệ thống.
+     */
+    private val _panelApp = MutableStateFlow(
+        sp.getString(K_PANEL_APP, null) ?: if (SystemMode.isSystem) PinnedPip.YT_MUSIC else PANEL_NOW_PLAYING,
+    )
+    val panelApp: StateFlow<String> = _panelApp
+    fun setPanelApp(v: String) { sp.edit().putString(K_PANEL_APP, v).apply(); _panelApp.value = v }
+
     /** Tắt máy thì hiện bảng tổng kết chuyến đi ~10 s trên màn chính. */
     private val _tripSummary = MutableStateFlow(sp.getBoolean(K_TRIP_SUMMARY, true))
     val tripSummary: StateFlow<Boolean> = _tripSummary
@@ -104,6 +124,9 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_NIGHT_BRIGHT = "night_brightness"
         private const val K_FUEL_VOICE = "fuel_voice"
         private const val K_TRIP_SUMMARY = "trip_summary"
+        private const val K_SWITCH = "switch_order"
+        private const val K_PANEL_APP = "panel_app"
+        const val PANEL_NOW_PLAYING = "now_playing"
 
         @Volatile private var inst: LauncherPrefs? = null
         fun get(ctx: Context): LauncherPrefs = inst ?: synchronized(this) {

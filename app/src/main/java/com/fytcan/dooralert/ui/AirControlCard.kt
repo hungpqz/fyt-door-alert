@@ -75,7 +75,7 @@ fun AirControlCard() {
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var how by remember { mutableStateOf(AirSend.parse(settings.airSend)) }
-    val log = remember { AirTestLog(File(ctx.getExternalFilesDir(null), "canlog")) }
+    val log = remember { AirTestLog(File(com.fytcan.dooralert.AppDirs.data(ctx), "canlog")) }
 
     DisposableEffect(Unit) {
         val keys = listOf(Defaults.RAISE_RAW)

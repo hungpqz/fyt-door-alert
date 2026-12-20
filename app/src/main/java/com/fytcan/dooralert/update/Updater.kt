@@ -77,7 +77,7 @@ object Updater {
     private suspend fun checkNow(c: Context): Info? {
         _state.value = State.Checking
         return runCatching {
-            val o = JSONObject(httpText(BuildConfig.UPDATE_BASE + "version.json"))
+            val o = JSONObject(httpText(BuildConfig.UPDATE_BASE + BuildConfig.UPDATE_JSON))
             val info = Info(
                 versionCode = o.getLong("versionCode"),
                 versionName = o.optString("versionName"),
@@ -113,7 +113,7 @@ object Updater {
                 download(BuildConfig.UPDATE_BASE + info.apk, f)
                 verify(app, f, info)
                 _state.value = State.WaitingUser
-                startSession(app, f)
+                startSession(app, f, app.packageName)
             }.onFailure {
                 Log.e(TAG, "Cập nhật lỗi", it)
                 _state.value = State.Error("Cập nhật lỗi: ${it.message}")
@@ -128,10 +128,47 @@ object Updater {
         check(pi.longVersionCode >= info.versionCode && pi.longVersionCode > currentCode(c)) { "APK không mới hơn bản đang chạy" }
     }
 
-    private suspend fun startSession(c: Context, f: File) = withContext(Dispatchers.IO) {
+    /** Gói của bản hệ thống (cài song song với bản thường). */
+    const val SYS_PACKAGE = "com.fytcan.dooralert.sys"
+
+    fun systemEditionInstalled(c: Context): Boolean =
+        runCatching { c.packageManager.getPackageInfo(SYS_PACKAGE, 0); true }.getOrDefault(false)
+
+    /**
+     * Từ bản thường: tải và cài bản hệ thống (gói khác, chạy song song). Android tự kiểm chữ ký:
+     * firmware không dùng khóa AOSP công khai thì báo lỗi cài, không hỏng gì.
+     */
+    fun installSystemEdition(c: Context) {
+        val app = c.applicationContext
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            _state.value = State.Error("Cần cho phép DoorAlert cài ứng dụng: bật lên rồi bấm lại.")
+            app.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            return
+        }
+        scope.launch {
+            runCatching {
+                _state.value = State.Checking
+                val o = JSONObject(httpText(BuildConfig.UPDATE_BASE + "version-sys.json"))
+                val f = File(app.cacheDir, "sys.apk")
+                download(BuildConfig.UPDATE_BASE + o.optString("apk", "DoorAlert-sys.apk"), f)
+                val pi = app.packageManager.getPackageArchiveInfo(f.path, 0) ?: error("File tải về không phải APK")
+                check(pi.packageName == SYS_PACKAGE) { "APK sai gói: ${pi.packageName}" }
+                _state.value = State.WaitingUser
+                startSession(app, f, SYS_PACKAGE)
+            }.onFailure {
+                Log.e(TAG, "Cài bản hệ thống lỗi", it)
+                _state.value = State.Error("Cài bản hệ thống lỗi: ${it.message}")
+            }
+        }
+    }
+
+    private suspend fun startSession(c: Context, f: File, pkg: String) = withContext(Dispatchers.IO) {
         val pi = c.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            .apply { setAppPackageName(c.packageName) }
+            .apply { setAppPackageName(pkg) }
         val id = pi.createSession(params)
         pi.openSession(id).use { s ->
             s.openWrite("DoorAlert.apk", 0, f.length()).use { out ->

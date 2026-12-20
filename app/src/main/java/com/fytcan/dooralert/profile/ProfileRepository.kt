@@ -18,7 +18,7 @@ import java.io.File
  * Mọi thay đổi (màn Cửa, Wizard, Debug) đi qua save() và service nhận ngay.
  */
 class ProfileRepository(context: Context) {
-    val file = File(context.getExternalFilesDir(null), "door_profile.json")
+    val file = File(com.fytcan.dooralert.AppDirs.data(context), "door_profile.json")
     private val _profile = MutableStateFlow(load() ?: Defaults.fiestaRaise())
     val profile: StateFlow<DoorProfile> = _profile
 

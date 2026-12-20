@@ -187,7 +187,7 @@ object SteerProbeRunner {
         runCatching { Graph.source(c).stopListening(keys) }
         val text = rec.report(synchronized(notes) { notes.toList() })
         val saved = runCatching {
-            val dir = File(c.getExternalFilesDir(null), "canlog").apply { mkdirs() }
+            val dir = File(com.fytcan.dooralert.AppDirs.data(c), "canlog").apply { mkdirs() }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             val f = File(dir, "steer_probe_$stamp.txt")
             f.writeText("Dò góc lái $stamp\n\n$text\n\n===== DỮ LIỆU THÔ =====\n$raw")

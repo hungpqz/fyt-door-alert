@@ -24,9 +24,12 @@ jobs:
       - name: Test logic
         run: ./gradlew :core:test --console=plain
 
-      - name: Build debug APK
+      - name: Build debug APK (bản thường + bản hệ thống)
         # versionCode = 1000 + số lần chạy: luôn tăng để app tự cập nhật nhận ra bản mới.
-        run: ./gradlew assembleDebug -PciBuild=${{ github.run_number }} --console=plain
+        run: |
+          ./gradlew assembleNormalDebug assembleSysDebug -PciBuild=${{ github.run_number }} --console=plain
+          cp app/build/outputs/apk/normal/debug/app-normal-debug.apk DoorAlert-debug.apk
+          cp app/build/outputs/apk/sys/debug/app-sys-debug.apk DoorAlert-sys.apk
 
       - name: Upload artifact
         # Hết hạn mức lưu artifact thì bỏ qua: bản phát hành bên dưới mới là đường cập nhật chính.
@@ -35,15 +38,16 @@ jobs:
         with:
           retention-days: 3
           name: DoorAlert-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            DoorAlert-debug.apk
+            DoorAlert-sys.apk
 
       - name: Publish "latest" pre-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk DoorAlert-debug.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest DoorAlert-debug.apk \
+          gh release create latest DoorAlert-debug.apk DoorAlert-sys.apk \
             --prerelease \
             --title "DoorAlert debug (bản mới nhất)" \
             --notes "Tự build từ commit ${GITHUB_SHA::7}. Cài: adb install -r DoorAlert-debug.apk"
@@ -60,7 +64,8 @@ jobs:
           NAME=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -1 | cut -d'"' -f2)-b${{ github.run_number }}
           MSG=$(git log -1 --pretty=%s | sed 's/"/\\"/g')
           printf '{"versionCode": %s, "versionName": "%s", "notes": "%s", "apk": "DoorAlert-debug.apk"}\n' "$CODE" "$NAME" "$MSG" > version.json
-          cat version.json
+          printf '{"versionCode": %s, "versionName": "%s", "notes": "%s", "apk": "DoorAlert-sys.apk"}\n' "$CODE" "$NAME" "$MSG" > version-sys.json
+          cat version.json version-sys.json
           R=hungpqz/fyt-door-alert-releases
           # Repo trống (chưa có commit) thì tạo README trước, vì release cần một commit để gắn tag.
           if ! gh api repos/$R/commits?per_page=1 >/dev/null 2>&1; then
@@ -70,6 +75,6 @@ jobs:
               -f content="$(base64 -w0 README.md)"
           fi
           gh release delete latest -R $R --yes --cleanup-tag || true
-          gh release create latest DoorAlert-debug.apk version.json -R $R \
+          gh release create latest DoorAlert-debug.apk version.json DoorAlert-sys.apk version-sys.json -R $R \
             --title "DoorAlert $NAME" \
             --notes "$MSG"

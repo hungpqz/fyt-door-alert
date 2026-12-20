@@ -17,7 +17,7 @@ import java.util.zip.ZipOutputStream
  */
 object Exporter {
     fun export(context: Context): String {
-        val root = context.getExternalFilesDir(null) ?: error("Không có bộ nhớ ngoài")
+        val root = com.fytcan.dooralert.AppDirs.data(context)
         val files = buildList {
             File(root, "canlog").listFiles()?.let { addAll(it) }
             listOf("labels.json", "door_profile.json", "diag_report.json", "keymap.json", "start_log.txt")

@@ -13,7 +13,7 @@ import java.io.FileWriter
  * [decode] (tùy chọn) điền cột note cho dòng đổi giá trị, ví dụ "Phím 84 nhấn", "Cửa lái MỞ".
  */
 class CanLogger(context: Context, private val decode: ((CanEvent) -> String)? = null) {
-    val dir: File = File(context.getExternalFilesDir(null), "canlog").apply { mkdirs() }
+    val dir: File = File(com.fytcan.dooralert.AppDirs.data(context), "canlog").apply { mkdirs() }
     private val last = HashMap<CanKey, CanEvent>()
     private var file: File? = null
     private var writer: FileWriter? = null

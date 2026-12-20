@@ -16,6 +16,8 @@ import com.fytcan.core.assistant.SavedPlace
 import com.fytcan.dooralert.launcher.LauncherBus
 import com.fytcan.dooralert.launcher.Nav
 import com.fytcan.dooralert.launcher.LauncherPrefs
+import com.fytcan.dooralert.launcher.Switcher
+import com.fytcan.core.SwitchTarget
 
 /**
  * Chạy chức năng đã gán cho phím xe, hoàn toàn phía Android (không gửi lệnh xuống CAN).
@@ -62,6 +64,10 @@ object KeyActionRunner {
                     val i = b.action.ordinal - KeyAction.QUICK_1.ordinal
                     LauncherPrefs.get(ctx).quick.value.getOrNull(i)?.let { com.fytcan.dooralert.launcher.Music.play(ctx, it) }
                 }
+                KeyAction.SWITCH_NEXT -> Switcher.next(ctx)
+                KeyAction.GO_GAUGES -> Switcher.go(ctx, SwitchTarget.GAUGES)
+                KeyAction.GO_MAPS -> Switcher.go(ctx, SwitchTarget.MAPS)
+                KeyAction.GO_MUSIC -> Switcher.go(ctx, SwitchTarget.MUSIC)
                 KeyAction.TOGGLE_PANEL -> {
                     val s = Graph.settings(ctx)
                     s.setPanelEnabled(!s.panelEnabled.value)
