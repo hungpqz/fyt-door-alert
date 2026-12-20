@@ -48,6 +48,7 @@ import com.fytcan.core.assistant.SavedPlace
 import com.fytcan.core.assistant.XiaozhiOta
 import com.fytcan.dooralert.assistant.Assistant
 import com.fytcan.dooralert.assistant.AssistantPrefs
+import androidx.compose.foundation.layout.height
 import com.fytcan.dooralert.assistant.MicStreamer
 import androidx.compose.foundation.background
 import com.fytcan.dooralert.assistant.AssistantService
