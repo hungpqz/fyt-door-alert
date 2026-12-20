@@ -50,7 +50,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
-               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle), PlatformKey, TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
+               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
                assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), Radio (kênh VOV/VOH/Hà Nội, khớp tên nói), News (RSS VnExpress → tóm tắt), MicGain (độ nhạy micro), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -65,7 +65,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
-- app/ .../launcher/ RadioPlayer (radio trực tuyến: MediaPlayer + MediaSession, link chính thức hoặc tra Radio Browser),
+- app/ .../launcher/ RadioPlayer (radio trực tuyến: MediaPlayer + MediaSession, link nhà đài lần lượt rồi Radio Browser; status cho khung Radio),
                      NetControl (Wi-Fi / phát Wi-Fi: nút cạnh micro, lệnh Xiaozhi self.network.control, phím xe),
                      PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống), Switcher (chuyển nhanh: phím/Xiaozhi,
                      core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển), FuelMonitor (MonitorService gọi mỗi giây),
@@ -76,7 +76,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests (FirmwareKeyTest: firmware có ký bằng khóa AOSP công khai không, core PlatformKey), mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
                      thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.14: bản nháp 3b không widget: khung Đang phát
-                     (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripRecorder, TripMonitor; 0.15: tắt máy hiện bảng tổng kết 10 s, lưu trips.csv)), LauncherSettings (có DPI + cỡ widget),
+                     (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripRecorder, TripMonitor; 0.15: tắt máy hiện bảng tổng kết 10 s, lưu trips.csv)), LauncherSettings (có DPI + cỡ widget), RadioPanel (khung Radio trong vòng chuyển: kênh đang nghe + chọn kênh),
                      Dashboard (bảng đồng hồ cũ), Settings (mọi cài đặt, log, debug), Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)

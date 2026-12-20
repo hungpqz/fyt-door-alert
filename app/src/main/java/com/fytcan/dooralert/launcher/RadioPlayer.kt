@@ -13,6 +13,8 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import com.fytcan.core.assistant.RadioStation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,6 +35,11 @@ object RadioPlayer {
     private var focus: AudioFocusRequest? = null
     private var current: RadioStation? = null
     @Volatile private var token = 0
+
+    /** Kênh gần nhất + trạng thái (PlaybackState.STATE_*) cho khung Radio. */
+    data class Status(val station: RadioStation?, val state: Int)
+    private val _status = MutableStateFlow(Status(null, PlaybackState.STATE_NONE))
+    val status: StateFlow<Status> = _status
 
     fun play(ctx: Context, st: RadioStation) {
         val app = ctx.applicationContext
@@ -122,6 +129,7 @@ object RadioPlayer {
     }
 
     private fun state(s: Int) {
+        _status.value = Status(current, s)
         session?.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_PLAY_PAUSE)
             .setState(s, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())

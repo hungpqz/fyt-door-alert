@@ -46,7 +46,7 @@ fun PanelSettings() {
         else "YouTube Music / Google Maps chạy thật trong khung cần bản hệ thống (mục \"Bản hệ thống\" bên dưới).",
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-        FilterChip(selected = panel == LauncherPrefs.PANEL_NOW_PLAYING || !sys,
+        FilterChip(selected = panel == LauncherPrefs.PANEL_NOW_PLAYING || (!sys && panel != LauncherPrefs.PANEL_RADIO),
             onClick = { prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING) }, label = { Text("Khung Đang phát") })
         FilterChip(selected = sys && panel == PinnedPip.YT_MUSIC, enabled = sys,
             onClick = { prefs.setPanelApp(PinnedPip.YT_MUSIC) }, label = { Text("YouTube Music (app thật)") })
@@ -54,6 +54,8 @@ fun PanelSettings() {
             onClick = { prefs.setPanelApp(PinnedPip.MAPS) }, label = { Text("Google Maps (app thật)") })
         FilterChip(selected = sys && panel == LauncherPrefs.PANEL_GAUGES, enabled = sys,
             onClick = { prefs.setPanelApp(LauncherPrefs.PANEL_GAUGES) }, label = { Text("Bảng đồng hồ") })
+        FilterChip(selected = panel == LauncherPrefs.PANEL_RADIO,
+            onClick = { prefs.setPanelApp(LauncherPrefs.PANEL_RADIO) }, label = { Text("Radio") })
     }
     if (sys) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -65,7 +67,7 @@ fun PanelSettings() {
 }
 
 /** Vòng của phím / lệnh "Chuyển vòng" + gợi ý gán phím. */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SwitchSettings() {
     val ctx = LocalContext.current
@@ -76,7 +78,8 @@ fun SwitchSettings() {
             "lần lượt qua các màn đã chọn (bỏ Màn chính). Đang ở app khác thì lần bấm đầu về màn chính."
         else "Phím \"Chuyển vòng\" (và câu \"chuyển màn hình\" với Xiaozhi) đi lần lượt qua các màn đã chọn:",
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 6.dp)) {
         for (t in SwitchTarget.entries) {
             FilterChip(selected = t in order, onClick = {
                 val n = if (t in order) order - t else order + t
@@ -88,12 +91,13 @@ fun SwitchSettings() {
     Text("Thứ tự: " + order.joinToString(" → ") { it.labelVi } + " → …", modifier = Modifier.padding(top = 4.dp))
     Text(
         "Gán phím ở Cài đặt → Gán phím xe: \"Chuyển vòng\", hoặc chuyển thẳng \"Google Maps\", \"YouTube Music\", " +
-            "\"Bảng đồng hồ\", \"Về màn chính\". Xiaozhi: \"chuyển sang bản đồ\", \"chuyển sang đồng hồ\", \"chuyển màn hình\".",
+            "\"Radio\", \"Bảng đồng hồ\", \"Về màn chính\". Xiaozhi: \"chuyển sang bản đồ\", \"chuyển sang đồng hồ\", \"chuyển màn hình\".",
         modifier = Modifier.padding(top = 4.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
         OutlinedButton(onClick = { Switcher.next(ctx) }) { Text("Thử Chuyển vòng") }
         OutlinedButton(onClick = { Switcher.go(ctx, SwitchTarget.GAUGES) }) { Text("Thử Bảng đồng hồ") }
+        OutlinedButton(onClick = { Switcher.go(ctx, SwitchTarget.RADIO) }) { Text("Thử Radio") }
     }
 }
 

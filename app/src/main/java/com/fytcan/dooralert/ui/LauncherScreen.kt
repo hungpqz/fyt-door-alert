@@ -267,7 +267,8 @@ private fun LauncherContent(go: (Screen) -> Unit) {
     // Khung giữa: app chạy thật trong ngăn PiP ghim (bản hệ thống) hoặc khung Đang phát.
     val panelApp by prefs.panelApp.collectAsState()
     val gaugesPanel = PinnedPip.available && panelApp == LauncherPrefs.PANEL_GAUGES
-    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel
+    val radioPanel = panelApp == LauncherPrefs.PANEL_RADIO
+    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
     LaunchedEffect(hostApp) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
@@ -305,7 +306,13 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CarCard(d, Modifier.width(270.dp).fillMaxHeight())
-                if (gaugesPanel) {
+                if (radioPanel) {
+                    RadioPanel(
+                        onClose = if (PinnedPip.available) null
+                        else ({ prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING) }),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                } else if (gaugesPanel) {
                     GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
                 } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&

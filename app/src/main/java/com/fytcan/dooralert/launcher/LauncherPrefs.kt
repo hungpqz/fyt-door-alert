@@ -87,7 +87,14 @@ class LauncherPrefs private constructor(ctx: Context) {
     fun setFuelVoice(v: Boolean) { sp.edit().putBoolean(K_FUEL_VOICE, v).apply(); _fuelVoice.value = v }
 
     /** Vòng của phím / lệnh "Chuyển vòng". */
-    private val _switchOrder = MutableStateFlow(SwitchCycle.decode(sp.getString(K_SWITCH, null)))
+    private val _switchOrder = MutableStateFlow(
+        SwitchCycle.upgrade(SwitchCycle.decode(sp.getString(K_SWITCH, null)), sp.getInt(K_SWITCH_V, 1)).also {
+            // Vòng đã lưu từ bản cũ: tự thêm màn mới (Radio) một lần.
+            if (sp.getInt(K_SWITCH_V, 1) < SwitchCycle.VERSION) {
+                sp.edit().putString(K_SWITCH, SwitchCycle.encode(it)).putInt(K_SWITCH_V, SwitchCycle.VERSION).apply()
+            }
+        },
+    )
     val switchOrder: StateFlow<List<SwitchTarget>> = _switchOrder
     fun setSwitchOrder(l: Collection<SwitchTarget>) {
         val v = SwitchCycle.decode(SwitchCycle.encode(l))
@@ -125,10 +132,13 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_FUEL_VOICE = "fuel_voice"
         private const val K_TRIP_SUMMARY = "trip_summary"
         private const val K_SWITCH = "switch_order"
+        private const val K_SWITCH_V = "switch_order_v"
         private const val K_PANEL_APP = "panel_app"
         const val PANEL_NOW_PLAYING = "now_playing"
         /** Khung giữa hiện bảng đồng hồ của DoorAlert (tốc độ, vòng tua, xăng…). */
         const val PANEL_GAUGES = "gauges"
+        /** Khung Radio: kênh đang nghe + chọn kênh. Dùng được cả bản thường (không cần ngăn ghim). */
+        const val PANEL_RADIO = "radio"
 
         @Volatile private var inst: LauncherPrefs? = null
         fun get(ctx: Context): LauncherPrefs = inst ?: synchronized(this) {
