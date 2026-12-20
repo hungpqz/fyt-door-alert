@@ -57,6 +57,7 @@ fun PanelSettings() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             OutlinedButton(onClick = { PinnedPip.hide() }) { Text("Ẩn cửa sổ ghim ngay") }
         }
+        PinnedPip.lastStatus?.let { Text("Lần mở gần nhất: $it") }
         PinnedPip.lastError?.let { Text("Lỗi gần nhất: $it", color = Color(0xFFB00020)) }
     }
 }

@@ -32,3 +32,23 @@ object SwitchCycle {
         return if (l.size < 2) DEFAULT else l
     }
 }
+
+/**
+ * Ngăn PiP ghim của firmware FYT (Android 10): app chỉ vào được ngăn ghim khi nó KHÔNG có cửa sổ (task)
+ * nào nằm ngoài ngăn đó; có thì firmware đưa app ra toàn màn hình. Ngăn ghim của FYT là chế độ cửa sổ 6
+ * (riêng của FYT), PiP chuẩn Android là 2. Số âm = không đọc được, không kết luận gì.
+ */
+object PinnedStack {
+    const val MODE_PINNED = 2
+    const val MODE_FYT_PINNED = 6
+
+    fun inPinned(windowingMode: Int, displayId: Int): Boolean =
+        (windowingMode == MODE_FYT_PINNED || windowingMode == MODE_PINNED) && displayId <= 0
+
+    fun outsidePinned(windowingMode: Int, displayId: Int): Boolean =
+        (displayId > 0) || (windowingMode >= 0 && windowingMode != MODE_FYT_PINNED && windowingMode != MODE_PINNED)
+
+    /** Phải dừng app trước khi mở vào ngăn ghim: đổi khung / đổi app, hoặc app đang có cửa sổ ngoài ngăn. */
+    fun needsRestart(rectOrAppChanged: Boolean, anyOutside: Boolean, running: Boolean): Boolean =
+        running && (rectOrAppChanged || anyOutside)
+}

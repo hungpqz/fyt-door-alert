@@ -518,6 +518,7 @@ private fun AppPanel(pkg: String, show: Boolean, modifier: Modifier) {
         Spacer(Modifier.height(12.dp))
         Text("Đang mở $label…", color = LHi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text("Không thấy app hiện ở đây thì chạm để mở lại.", color = LLo, fontSize = 13.sp)
+        PinnedPip.lastStatus?.let { Text(it, color = LLo, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         PinnedPip.lastError?.let { Text(it, color = LBad, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }

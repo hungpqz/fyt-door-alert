@@ -6,7 +6,11 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.Process
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.fytcan.core.PinnedStack
 import com.fytcan.dooralert.BuildConfig
+import kotlinx.coroutines.delay
 
 /** Bản đang chạy có danh tính hệ thống không (bản sys cài được trên firmware khóa AOSP công khai). */
 object SystemMode {
@@ -34,30 +38,79 @@ object PinnedPip {
     @Volatile var lastShowUptime = 0L; private set
 
     /** Lỗi gần nhất (hiện trong Cài đặt launcher để chẩn đoán). */
-    @Volatile var lastError: String? = null; private set
+    var lastError: String? by androidx.compose.runtime.mutableStateOf(null); private set
 
-    fun show(ctx: Context, pkg: String, rect: Rect) {
+    /** Trạng thái lần mở gần nhất (kiểm lại 2,5 s sau khi mở), hiện trong khung và Cài đặt launcher. */
+    var lastStatus: String? by androidx.compose.runtime.mutableStateOf(null); private set
+
+    /**
+     * Mở [pkg] vào ngăn ghim, đúng khung [rect]. Theo cách launcher gốc / FYT-Launcher-Mod làm:
+     * đặt thuộc tính → dừng app nếu cần (đổi khung, đổi app, hoặc app đang có cửa sổ ngoài ngăn ghim:
+     * firmware sẽ đưa app ra toàn màn hình thay vì vào ngăn) → chờ 1 s → bật sys.lsec.force_pip
+     * → chờ 100 ms → mở app với extra force_pip.
+     */
+    suspend fun show(ctx: Context, pkg: String, rect: Rect) {
         if (!available) return
-        runCatching {
+        try {
             val rectStr = "${rect.left} ${rect.top} ${rect.right} ${rect.bottom}"
-            // So với thuộc tính hiện tại của firmware (sau khởi động / sau launcher gốc thì khác).
-            val rectChanged = getProp("sys.lsec.pip_rect") != rectStr || getProp("persist.launcher.packagename") != pkg
+            val changed = getProp("sys.lsec.pip_rect") != rectStr || getProp("persist.launcher.packagename") != pkg
             setProp("sys.lsec.pip_rect", rectStr)
             setProp("persist.syu.launcher.haspip", "true")
             setProp("persist.launcher.packagename", pkg)
-            // Đổi khung hoặc đổi app: firmware chỉ đặt khung khi app khởi động, nên dừng app trước
-            // (trừ Maps: dừng là mất lộ trình đang dẫn).
-            if (rectChanged && pkg != MAPS) forceStop(ctx, pkg)
+            val tasks = tasksOf(ctx, pkg)
+            val outside = tasks.any { PinnedStack.outsidePinned(it.first, it.second) }
+            val running = tasks.isNotEmpty() || isRunning(ctx, pkg)
+            if (PinnedStack.needsRestart(changed, outside, running)) {
+                Log.i(TAG, "PiP ghim: dừng $pkg trước (đổi khung/app: $changed, cửa sổ ngoài ngăn: $outside, $tasks)")
+                forceStop(ctx, pkg)
+                delay(1_000)
+            }
             setProp("sys.lsec.force_pip", "true")
+            delay(100)
             val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: error("Chưa cài $pkg")
             i.putExtra("force_pip", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             lastShowUptime = android.os.SystemClock.uptimeMillis()
             ctx.startActivity(i)
             shownPackage = pkg
             lastError = null
-            Log.i(TAG, "PiP ghim: mở $pkg tại $rect (đổi khung: $rectChanged)")
-        }.onFailure { fail("mở $pkg", it) }
+            Log.i(TAG, "PiP ghim: mở $pkg tại $rect")
+            delay(2_500)
+            val after = tasksOf(ctx, pkg)
+            lastStatus = when {
+                after.any { PinnedStack.inPinned(it.first, it.second) } -> "Đã vào ngăn ghim."
+                after.isEmpty() -> "Không thấy cửa sổ của app sau khi mở."
+                else -> "App mở NGOÀI ngăn ghim (chế độ cửa sổ, màn: ${after.joinToString { "${it.first}/${it.second}" }})."
+            }
+            Log.i(TAG, "PiP ghim: $lastStatus")
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            fail("mở $pkg", t)
+        }
     }
+
+    /** (chế độ cửa sổ, màn hình) của từng task của [pkg]; -1 = không đọc được. */
+    @Suppress("DEPRECATION")
+    private fun tasksOf(ctx: Context, pkg: String): List<Pair<Int, Int>> = runCatching {
+        val am = ctx.getSystemService(ActivityManager::class.java)
+        am.getRunningTasks(100).filter {
+            it.baseActivity?.packageName == pkg || it.topActivity?.packageName == pkg
+        }.map { windowingMode(it) to displayId(it) }
+    }.getOrDefault(emptyList())
+
+    private fun windowingMode(t: ActivityManager.RunningTaskInfo): Int = runCatching {
+        val cfg = android.app.TaskInfo::class.java.getField("configuration").get(t)!!
+        val wc = cfg.javaClass.getField("windowConfiguration").get(cfg)!!
+        wc.javaClass.getMethod("getWindowingMode").invoke(wc) as Int
+    }.getOrDefault(-1)
+
+    private fun displayId(t: ActivityManager.RunningTaskInfo): Int =
+        runCatching { android.app.TaskInfo::class.java.getField("displayId").getInt(t) }.getOrDefault(-1)
+
+    private fun isRunning(ctx: Context, pkg: String): Boolean = runCatching {
+        ctx.getSystemService(ActivityManager::class.java).runningAppProcesses
+            ?.any { p -> p.processName == pkg || p.pkgList?.contains(pkg) == true } == true
+    }.getOrDefault(true)
 
     /** Ẩn ngăn ghim (cũng dọn cửa sổ YouTube Music do launcher gốc để lại). */
     fun hide() {
