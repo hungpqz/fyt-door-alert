@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(screen) {
                     com.fytcan.dooralert.launcher.Switcher.onAppScreen(
                         when (screen) {
-                            Screen.Home -> com.fytcan.core.SwitchTarget.HOME
+                            Screen.Home -> com.fytcan.dooralert.launcher.Switcher.homeTarget(this@MainActivity)
                             Screen.Dashboard -> com.fytcan.core.SwitchTarget.GAUGES
                             else -> null
                         },
@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
         Autostart.applyRecents(this, false)
         com.fytcan.dooralert.launcher.Switcher.onAppScreen(
             when (screen) {
-                Screen.Home -> com.fytcan.core.SwitchTarget.HOME
+                Screen.Home -> com.fytcan.dooralert.launcher.Switcher.homeTarget(this@MainActivity)
                 Screen.Dashboard -> com.fytcan.core.SwitchTarget.GAUGES
                 else -> null
             },

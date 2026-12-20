@@ -5,6 +5,7 @@ enum class SwitchTarget(val labelVi: String) {
     HOME("Màn chính"),
     MAPS("Google Maps"),
     MUSIC("YouTube Music"),
+    RADIO("Radio (kênh đang nghe, chọn kênh)"),
     GAUGES("Bảng đồng hồ (tốc độ, vòng tua, xăng)"),
 }
 
@@ -14,12 +15,21 @@ enum class SwitchTarget(val labelVi: String) {
  * [current] = màn đang ở (null nếu đang ở app khác ngoài vòng): khi đó về màn đầu tiên của vòng.
  */
 object SwitchCycle {
-    val DEFAULT = listOf(SwitchTarget.HOME, SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.GAUGES)
+    val DEFAULT = listOf(SwitchTarget.HOME, SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.RADIO, SwitchTarget.GAUGES)
+
+    /** Phiên bản danh sách màn: tăng khi thêm màn mới, để vòng đã lưu của người dùng tự có màn mới. */
+    const val VERSION = 2
+
+    /** Vòng lưu từ phiên bản [from] cũ hơn: thêm các màn ra đời sau đó (v2: Radio). */
+    fun upgrade(order: List<SwitchTarget>, from: Int): List<SwitchTarget> {
+        if (from >= VERSION || SwitchTarget.RADIO in order) return order
+        return decode(encode(order + SwitchTarget.RADIO))
+    }
 
     /** Vòng trong khung giữa (bản hệ thống): bỏ Màn chính; ít hơn 2 màn thì dùng Maps → nhạc → đồng hồ. */
     fun panelOrder(order: List<SwitchTarget>): List<SwitchTarget> =
         order.filter { it != SwitchTarget.HOME }.takeIf { it.size >= 2 }
-            ?: listOf(SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.GAUGES)
+            ?: listOf(SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.RADIO, SwitchTarget.GAUGES)
 
     fun next(order: List<SwitchTarget>, current: SwitchTarget?): SwitchTarget {
         val o = order.ifEmpty { DEFAULT }

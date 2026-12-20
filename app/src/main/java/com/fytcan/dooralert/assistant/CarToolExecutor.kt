@@ -88,6 +88,8 @@ class CarToolExecutor(private val ctx: Context) {
                 ToolResult("Đã lưu địa chỉ ${cmd.place.labelVi}: ${cmd.address.trim()}.")
             }
             is CarCommand.Screen -> screen(cmd.action)
+            is CarCommand.PlayRadio -> radio(cmd.station)
+            is CarCommand.News -> news(cmd.topic)
             is CarCommand.Network -> ToolResult(
                 when (cmd.action) {
                     com.fytcan.core.assistant.NetAction.WIFI_ON -> NetControl.setWifi(ctx, true)
@@ -178,7 +180,43 @@ class CarToolExecutor(private val ctx: Context) {
         })
     }
 
+    private fun radio(name: String): ToolResult {
+        val st = com.fytcan.core.assistant.Radio.match(name)
+            ?: return ToolResult("Chưa có kênh \"$name\". Các kênh có: ${com.fytcan.core.assistant.Radio.names()}.", true)
+        com.fytcan.dooralert.launcher.RadioPlayer.play(ctx, st)
+        return ToolResult("Đang mở ${st.name}.")
+    }
+
+    /** Tin VnExpress (gọi trên luồng nền: có mạng). */
+    fun news(topicSpoken: String?): ToolResult = runCatching {
+        val t = com.fytcan.core.assistant.News.topic(topicSpoken)
+        val c = java.net.URL(com.fytcan.core.assistant.News.url(t)).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000
+        c.setRequestProperty("User-Agent", "DoorAlert/1.0")
+        val xml = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val label = if (t == "tin-moi-nhat") "mới nhất" else (topicSpoken ?: t)
+        ToolResult(com.fytcan.core.assistant.News.forAssistant(label, com.fytcan.core.assistant.News.parse(xml)))
+    }.getOrElse {
+        Log.w(TAG, "Lấy tin lỗi", it)
+        ToolResult("Không lấy được tin lúc này (mạng?).", true)
+    }
+
     private fun playSong(q: String): ToolResult {
+        // 0) YouTube Music đang chạy: gửi "phát theo tìm kiếm" thẳng vào phiên phát nhạc của nó (như Android Auto),
+        //    không mở app lên, nên app trong khung giữa (bản hệ thống) không bị kéo ra toàn màn hình.
+        com.fytcan.dooralert.launcher.NowPlaying.controllerOf(ctx, YT_MUSIC)?.let { c ->
+            val actions = c.playbackState?.actions ?: 0L
+            val canSearch = actions and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L
+            if (canSearch) {
+                val extras = android.os.Bundle().apply {
+                    putString(SearchManager.QUERY, q)
+                    putString(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                }
+                val ok = runCatching { c.transportControls.playFromSearch(q, extras) }
+                    .onFailure { android.util.Log.w("Assistant", "playFromSearch lỗi", it) }.isSuccess
+                if (ok) return ToolResult("Đã phát \"$q\" trên YouTube Music.")
+            }
+        }
         // 1) Phát luôn theo tìm kiếm (cách trợ lý giọng nói chuẩn của Android).
         val play = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .setPackage(YT_MUSIC)

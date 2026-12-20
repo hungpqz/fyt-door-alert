@@ -32,6 +32,10 @@ sealed interface CarCommand {
     /** Điều hòa: xe chưa hỗ trợ (app chỉ đọc CAN). Vẫn khai báo để AI trả lời đúng thay vì bịa. */
     data class Climate(val request: String) : CarCommand
     data class Network(val action: NetAction) : CarCommand
+    /** Mở kênh radio trực tuyến (VOV, VOH…), [station] như người dùng nói. */
+    data class PlayRadio(val station: String) : CarCommand
+    /** Tin mới VnExpress theo chủ đề (null = mới nhất) để AI tóm tắt và đọc. */
+    data class News(val topic: String?) : CarCommand
 }
 
 /** Wi-Fi của đầu FYT (bắt mạng) và phát Wi-Fi (điểm phát sóng, chia sẻ 4G của SIM trong máy). */
@@ -65,6 +69,8 @@ object CarTools {
     const val SAVE_PLACE = "self.navigation.save_place"
     const val SCREEN = "self.screen.control"
     const val NETWORK = "self.network.control"
+    const val RADIO = "self.radio.play"
+    const val NEWS = "self.news.latest"
 
     fun list(config: AssistantConfig): JsonArray = buildJsonArray {
         add(tool(PLAY_SONG,
@@ -111,6 +117,14 @@ object CarTools {
             "Turn the head unit's Wi-Fi on/off ('bật wifi', 'tắt wifi') or its Wi-Fi hotspot that shares the car's 4G " +
                 "('phát wifi', 'bật phát sóng', 'mở điểm phát sóng', 'tắt phát wifi'). Turning the hotspot on turns Wi-Fi off.",
             props = mapOf("action" to enumStr("action", NetAction.entries.map { it.name.lowercase() })), required = listOf("action")))
+        add(tool(RADIO,
+            "Play a live Vietnamese radio station online ('mở VOV1', 'nghe VOH', 'bật VOV giao thông', 'mở đài Hà Nội'). " +
+                "Stations: ${Radio.names()}. To stop it, use the music control tool with pause.",
+            props = mapOf("station" to str("Station name as spoken, e.g. 'VOV giao thông', 'VOH 99.9'")), required = listOf("station")))
+        add(tool(NEWS,
+            "Latest VnExpress news headlines + summaries ('đọc tin mới', 'tin thể thao'). " +
+                "Then summarize 3-5 main stories briefly in your own words.",
+            props = mapOf("topic" to str("Topic as spoken (thể thao, kinh doanh…); empty = latest"))))
         add(tool(YOUTUBE,
             "Open YouTube to watch videos, optionally searching for something ('mở YouTube', 'xem video ...').",
             props = mapOf("query" to str("What to search for; empty to just open YouTube"))))
@@ -164,6 +178,8 @@ object CarTools {
                 SCREEN -> CarCommand.Screen(
                     ScreenAction.entries.firstOrNull { it.name.equals(need("action"), true) }
                         ?: throw IllegalArgumentException("Không hiểu lệnh màn hình ${s("action")}"))
+                RADIO -> CarCommand.PlayRadio(need("station"))
+                NEWS -> CarCommand.News(s("topic"))
                 NETWORK -> CarCommand.Network(
                     NetAction.entries.firstOrNull { it.name.equals(need("action"), true) }
                         ?: throw IllegalArgumentException("Không hiểu lệnh mạng ${s("action")}"))
@@ -196,7 +212,8 @@ object CarTools {
 /** Sau lệnh mở app/nhạc/bản đồ thì kết thúc hội thoại để không giành loa và màn với app vừa mở. */
 fun CarCommand.endsConversation(): Boolean = when (this) {
     is CarCommand.PlaySong, is CarCommand.Navigate, is CarCommand.NavigateSaved,
-    is CarCommand.OpenYoutube, is CarCommand.OpenApp, is CarCommand.PlayPlaylist, is CarCommand.Nearby -> true
+    is CarCommand.OpenYoutube, is CarCommand.OpenApp, is CarCommand.PlayPlaylist, is CarCommand.Nearby,
+    is CarCommand.PlayRadio -> true
     is CarCommand.Screen -> action == ScreenAction.NIGHT_ON
     is CarCommand.Media -> action == MediaAction.PLAY || action == MediaAction.NEXT || action == MediaAction.PREVIOUS
     else -> false

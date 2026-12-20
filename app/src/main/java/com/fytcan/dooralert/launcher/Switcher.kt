@@ -23,6 +23,7 @@ object Switcher {
         SwitchTarget.MAPS -> PinnedPip.MAPS
         SwitchTarget.MUSIC -> PinnedPip.YT_MUSIC
         SwitchTarget.GAUGES -> LauncherPrefs.PANEL_GAUGES
+        SwitchTarget.RADIO -> LauncherPrefs.PANEL_RADIO
         SwitchTarget.HOME -> null
     }
 
@@ -30,6 +31,7 @@ object Switcher {
         PinnedPip.MAPS -> SwitchTarget.MAPS
         PinnedPip.YT_MUSIC -> SwitchTarget.MUSIC
         LauncherPrefs.PANEL_GAUGES -> SwitchTarget.GAUGES
+        LauncherPrefs.PANEL_RADIO -> SwitchTarget.RADIO
         else -> null
     }
 
@@ -46,8 +48,19 @@ object Switcher {
         }
         current = t
         lastGoUptime = SystemClock.uptimeMillis()
+        val prefs = LauncherPrefs.get(ctx)
         when (t) {
-            SwitchTarget.HOME -> { LauncherBus.night.value = false; LauncherBus.goto.value = "Home"; Nav.showHome(ctx) }
+            SwitchTarget.HOME -> {
+                // Bản thường: khung Radio chỉ là màn tạm trong vòng; về màn chính thì khung lại là Đang phát.
+                if (!PinnedPip.available && prefs.panelApp.value == LauncherPrefs.PANEL_RADIO) {
+                    prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING)
+                }
+                LauncherBus.night.value = false; LauncherBus.goto.value = "Home"; Nav.showHome(ctx)
+            }
+            SwitchTarget.RADIO -> {
+                prefs.setPanelApp(LauncherPrefs.PANEL_RADIO)
+                LauncherBus.night.value = false; LauncherBus.goto.value = "Home"; Nav.showHome(ctx)
+            }
             SwitchTarget.GAUGES -> { LauncherBus.night.value = false; LauncherBus.goto.value = "Dashboard"; Nav.showHome(ctx) }
             SwitchTarget.MAPS -> Apps.launch(ctx, Dock.MAPS)
             SwitchTarget.MUSIC -> Apps.launch(ctx, Dock.YT_MUSIC)
@@ -71,6 +84,11 @@ object Switcher {
 
     /** MainActivity báo màn của DoorAlert đang hiện (Home / Dashboard), null = màn khác của app. */
     fun onAppScreen(t: SwitchTarget?) { current = t }
+
+    /** Màn chính đang là gì trong vòng (bản thường: khung Radio đang mở thì tính là Radio). */
+    fun homeTarget(ctx: Context): SwitchTarget =
+        if (!PinnedPip.available && LauncherPrefs.get(ctx).panelApp.value == LauncherPrefs.PANEL_RADIO) SwitchTarget.RADIO
+        else SwitchTarget.HOME
 
     /** DoorAlert bị che bởi app khác: không còn biết đang ở đâu (trừ khi vừa tự chuyển sang Maps / nhạc). */
     fun onAppHidden() {

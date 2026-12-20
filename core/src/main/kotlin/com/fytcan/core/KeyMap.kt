@@ -42,6 +42,7 @@ enum class KeyAction(
     FIND_GAS("Tìm cây xăng", KeyGroup.NAV),
     GO_MAPS("Chuyển sang Google Maps", KeyGroup.APP),
     GO_MUSIC("Chuyển sang YouTube Music", KeyGroup.APP),
+    GO_RADIO("Chuyển sang Radio (chọn kênh)", KeyGroup.APP),
     OPEN_APP("Mở app…", KeyGroup.APP, needsArg = true),
     MUTE_DOOR_ALERT("Tắt tiếng cảnh báo cửa 60 giây", KeyGroup.CAR),
     TOGGLE_PANEL("Bảng tín hiệu nổi bật/tắt", KeyGroup.CAR),

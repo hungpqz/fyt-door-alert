@@ -4,6 +4,7 @@ import com.fytcan.core.SwitchTarget.GAUGES
 import com.fytcan.core.SwitchTarget.HOME
 import com.fytcan.core.SwitchTarget.MAPS
 import com.fytcan.core.SwitchTarget.MUSIC
+import com.fytcan.core.SwitchTarget.RADIO
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,7 +14,8 @@ class SwitcherTest {
         val o = SwitchCycle.DEFAULT
         assertEquals(MAPS, SwitchCycle.next(o, HOME))
         assertEquals(MUSIC, SwitchCycle.next(o, MAPS))
-        assertEquals(GAUGES, SwitchCycle.next(o, MUSIC))
+        assertEquals(RADIO, SwitchCycle.next(o, MUSIC))
+        assertEquals(GAUGES, SwitchCycle.next(o, RADIO))
         assertEquals(HOME, SwitchCycle.next(o, GAUGES))
     }
 
@@ -26,10 +28,10 @@ class SwitcherTest {
 
     @Test
     fun panelOrderSkipsHome() {
-        assertEquals(listOf(MAPS, MUSIC, GAUGES), SwitchCycle.panelOrder(SwitchCycle.DEFAULT))
+        assertEquals(listOf(MAPS, MUSIC, RADIO, GAUGES), SwitchCycle.panelOrder(SwitchCycle.DEFAULT))
         assertEquals(listOf(MAPS, GAUGES), SwitchCycle.panelOrder(listOf(HOME, MAPS, GAUGES)))
-        assertEquals(listOf(MAPS, MUSIC, GAUGES), SwitchCycle.panelOrder(listOf(HOME, MAPS)))
-        assertEquals(GAUGES, SwitchCycle.next(SwitchCycle.panelOrder(SwitchCycle.DEFAULT), MUSIC))
+        assertEquals(listOf(MAPS, MUSIC, RADIO, GAUGES), SwitchCycle.panelOrder(listOf(HOME, MAPS)))
+        assertEquals(RADIO, SwitchCycle.next(SwitchCycle.panelOrder(SwitchCycle.DEFAULT), MUSIC))
     }
 
     @Test
@@ -39,5 +41,12 @@ class SwitcherTest {
         assertEquals(SwitchCycle.DEFAULT, SwitchCycle.decode(null))
         assertEquals(SwitchCycle.DEFAULT, SwitchCycle.decode("HOME"))
         assertEquals(listOf(MAPS, GAUGES), SwitchCycle.decode("MAPS, lạ ,GAUGES"))
+    }
+
+    @Test
+    fun upgradeAddsRadioOnce() {
+        val old = listOf(HOME, MAPS, MUSIC, GAUGES)
+        assertEquals(listOf(HOME, MAPS, MUSIC, RADIO, GAUGES), SwitchCycle.upgrade(old, 1))
+        assertEquals(old, SwitchCycle.upgrade(old, SwitchCycle.VERSION))
     }
 }
