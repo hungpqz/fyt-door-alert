@@ -3,6 +3,7 @@ package com.fytcan.dooralert.assistant
 import android.app.SearchManager
 import com.fytcan.core.SwitchTarget
 import com.fytcan.dooralert.launcher.Switcher
+import com.fytcan.dooralert.launcher.NetControl
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -87,6 +88,14 @@ class CarToolExecutor(private val ctx: Context) {
                 ToolResult("Đã lưu địa chỉ ${cmd.place.labelVi}: ${cmd.address.trim()}.")
             }
             is CarCommand.Screen -> screen(cmd.action)
+            is CarCommand.Network -> ToolResult(
+                when (cmd.action) {
+                    com.fytcan.core.assistant.NetAction.WIFI_ON -> NetControl.setWifi(ctx, true)
+                    com.fytcan.core.assistant.NetAction.WIFI_OFF -> NetControl.setWifi(ctx, false)
+                    com.fytcan.core.assistant.NetAction.HOTSPOT_ON -> NetControl.setHotspot(ctx, true)
+                    com.fytcan.core.assistant.NetAction.HOTSPOT_OFF -> NetControl.setHotspot(ctx, false)
+                },
+            )
         }
     }
 

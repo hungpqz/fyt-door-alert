@@ -31,7 +31,11 @@ sealed interface CarCommand {
     data class Screen(val action: ScreenAction) : CarCommand
     /** Điều hòa: xe chưa hỗ trợ (app chỉ đọc CAN). Vẫn khai báo để AI trả lời đúng thay vì bịa. */
     data class Climate(val request: String) : CarCommand
+    data class Network(val action: NetAction) : CarCommand
 }
+
+/** Wi-Fi của đầu FYT (bắt mạng) và phát Wi-Fi (điểm phát sóng, chia sẻ 4G của SIM trong máy). */
+enum class NetAction { WIFI_ON, WIFI_OFF, HOTSPOT_ON, HOTSPOT_OFF }
 
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS }
 
@@ -60,6 +64,7 @@ object CarTools {
     const val NEARBY = "self.navigation.find_nearby"
     const val SAVE_PLACE = "self.navigation.save_place"
     const val SCREEN = "self.screen.control"
+    const val NETWORK = "self.network.control"
 
     fun list(config: AssistantConfig): JsonArray = buildJsonArray {
         add(tool(PLAY_SONG,
@@ -102,6 +107,10 @@ object CarTools {
             "switch the screen to the gauges (speed, rpm, fuel: 'chuyển sang đồng hồ'), to Google Maps ('chuyển sang bản đồ'), " +
             "to YouTube Music ('chuyển sang nhạc'), or to the next screen in the cycle ('chuyển màn hình').",
             props = mapOf("action" to enumStr("action", ScreenAction.entries.map { it.name.lowercase() })), required = listOf("action")))
+        add(tool(NETWORK,
+            "Turn the head unit's Wi-Fi on/off ('bật wifi', 'tắt wifi') or its Wi-Fi hotspot that shares the car's 4G " +
+                "('phát wifi', 'bật phát sóng', 'mở điểm phát sóng', 'tắt phát wifi'). Turning the hotspot on turns Wi-Fi off.",
+            props = mapOf("action" to enumStr("action", NetAction.entries.map { it.name.lowercase() })), required = listOf("action")))
         add(tool(YOUTUBE,
             "Open YouTube to watch videos, optionally searching for something ('mở YouTube', 'xem video ...').",
             props = mapOf("query" to str("What to search for; empty to just open YouTube"))))
@@ -155,6 +164,9 @@ object CarTools {
                 SCREEN -> CarCommand.Screen(
                     ScreenAction.entries.firstOrNull { it.name.equals(need("action"), true) }
                         ?: throw IllegalArgumentException("Không hiểu lệnh màn hình ${s("action")}"))
+                NETWORK -> CarCommand.Network(
+                    NetAction.entries.firstOrNull { it.name.equals(need("action"), true) }
+                        ?: throw IllegalArgumentException("Không hiểu lệnh mạng ${s("action")}"))
                 else -> throw NoSuchElementException("Không có công cụ $name")
             }
         }

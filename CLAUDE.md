@@ -35,6 +35,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   Quyền hệ thống CHỈ dùng để quản lý cửa sổ: ngăn PiP ghim của FYT (launcher/PinnedPip: thuộc tính sys.lsec.*,
   persist.launcher.packagename, setPinnedStackVisible, forceStopPackage app trong ngăn ghim) và tắt/bật bản thường
   (update/SettingsTransfer). Mọi luật CAN/OBD ở trên giữ nguyên cho cả hai bản. Bản normal giữ nguyên như cũ.
+  Thêm (người dùng yêu cầu 2026-12-20): bật/tắt Wi-Fi và phát Wi-Fi (launcher/NetControl: setWifiEnabled,
+  IConnectivityManager.startTethering/stopTethering). Bản thường mở trang cài đặt tương ứng. Quyền khác: hỏi trước.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
 
@@ -49,7 +51,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
                Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle), PlatformKey, TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
-               assistant/ (Xiaozhi: hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
+               assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
 - app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder, AirControl (phím điều hòa),
@@ -63,7 +65,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
-- app/ .../launcher/ PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống), Switcher (chuyển nhanh: phím/Xiaozhi,
+- app/ .../launcher/ NetControl (Wi-Fi / phát Wi-Fi: nút cạnh micro, lệnh Xiaozhi self.network.control, phím xe),
+                     PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống), Switcher (chuyển nhanh: phím/Xiaozhi,
                      core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển), FuelMonitor (MonitorService gọi mỗi giây),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai: version.json / version-sys.json; bản thường cài được bản hệ thống),

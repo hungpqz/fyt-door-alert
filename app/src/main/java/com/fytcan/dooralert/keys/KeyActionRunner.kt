@@ -68,6 +68,8 @@ object KeyActionRunner {
                 KeyAction.GO_GAUGES -> Switcher.go(ctx, SwitchTarget.GAUGES)
                 KeyAction.GO_MAPS -> Switcher.go(ctx, SwitchTarget.MAPS)
                 KeyAction.GO_MUSIC -> Switcher.go(ctx, SwitchTarget.MUSIC)
+                KeyAction.TOGGLE_WIFI -> toast(ctx, com.fytcan.dooralert.launcher.NetControl.setWifi(ctx, !com.fytcan.dooralert.launcher.NetControl.wifiOn(ctx)))
+                KeyAction.TOGGLE_HOTSPOT -> toast(ctx, com.fytcan.dooralert.launcher.NetControl.setHotspot(ctx, !com.fytcan.dooralert.launcher.NetControl.hotspotOn(ctx)))
                 KeyAction.TOGGLE_PANEL -> {
                     val s = Graph.settings(ctx)
                     s.setPanelEnabled(!s.panelEnabled.value)

@@ -97,6 +97,8 @@ object LauncherBus {
     val drawer = MutableStateFlow(false)
     /** Yêu cầu mở hộp tìm bài YouTube Music. */
     val musicSearch = MutableStateFlow(false)
+    /** Đang mở bảng hướng dẫn lệnh Xiaozhi (giữ nút micro). */
+    val guide = MutableStateFlow(false)
     /** Yêu cầu hỏi địa chỉ Nhà / Công ty (id của SavedPlace). */
     val askPlace = MutableStateFlow<String?>(null)
     /** Yêu cầu chuyển màn (tên enum Screen), MainActivity đọc rồi đặt lại null. */

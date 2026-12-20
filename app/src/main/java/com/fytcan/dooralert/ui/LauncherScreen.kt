@@ -104,6 +104,9 @@ import com.fytcan.dooralert.launcher.Nav
 import com.fytcan.dooralert.launcher.Music
 import com.fytcan.dooralert.launcher.NowPlaying
 import com.fytcan.dooralert.launcher.TripMonitor
+import androidx.compose.foundation.layout.heightIn
+import android.content.Context
+import com.fytcan.dooralert.launcher.NetControl
 import com.fytcan.dooralert.launcher.PinnedPip
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -291,6 +294,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                     GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
                 } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
+                        !LauncherBus.guide.collectAsState().value &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),
                         modifier = Modifier.weight(1f).fillMaxHeight())
@@ -312,6 +316,9 @@ private fun LauncherContent(go: (Screen) -> Unit) {
             lastTouch = System.currentTimeMillis()
             LauncherBus.night.value = false
         })
+        // Giữ nút micro: bảng lệnh Xiaozhi (lớp phủ trong cửa sổ launcher).
+        val guideOpen by LauncherBus.guide.collectAsState()
+        if (guideOpen) XiaozhiGuideOverlay(onClose = { LauncherBus.guide.value = false })
         // Tắt máy: bảng tổng kết chuyến đi, tự đóng sau 10 s, chạm để đóng sớm.
         val tripShown by TripMonitor.summary.collectAsState()
         tripShown?.let { TripSummaryModal(it, onClose = { TripMonitor.summary.value = null }) }
@@ -779,6 +786,28 @@ private fun TripStat(value: String, unit: String, label: String, modifier: Modif
     }
 }
 
+@Composable
+private fun XiaozhiGuideOverlay(onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(1000.dp).heightIn(max = 600.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(24.dp)).padding(24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Xiaozhi làm được gì", color = LHi, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Chạm để đóng", color = LLo, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            XiaozhiGuideList(light = true)
+        }
+    }
+}
+
 // ───────────────────────── Tổng kết chuyến đi (khi tắt máy) ─────────────────────────
 
 private const val TRIP_MODAL_MS = 10_000L
@@ -977,12 +1006,14 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            NetButton(LIcons.Wifi, "Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
             Box(
                 Modifier.size(88.dp).clip(CircleShape).background(LCyan)
-                    .clickable { AssistantService.talk(ctx) },
+                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.guide.value = true }),
                 contentAlignment = Alignment.Center,
-            ) { Icon(LIcons.Mic, "Xiaozhi", tint = LBg, modifier = Modifier.size(38.dp)) }
+            ) { Icon(LIcons.Mic, "Xiaozhi (giữ để xem lệnh)", tint = LBg, modifier = Modifier.size(38.dp)) }
+            NetButton(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             for (i in 4 until Dock.SIZE) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })
@@ -994,6 +1025,28 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
             onPick = { prefs.setDockSlot(idx, it); picking = null },
             onClose = { picking = null },
         )
+    }
+}
+
+/** Nút tròn nhỏ bật/tắt mạng cạnh micro: sáng khi đang bật, đọc lại trạng thái mỗi 2 s. */
+@Composable
+private fun NetButton(icon: ImageVector, label: String, isOn: (Context) -> Boolean, toggle: () -> String) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(isOn(ctx)) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(tick) { while (true) { on = isOn(ctx); delay(2_000) } }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(if (on) LCyan.copy(alpha = 0.22f) else LTile)
+                .border(1.5.dp, if (on) LCyan else LEdge, CircleShape)
+                .clickable {
+                    val msg = toggle()
+                    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    tick++
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = if (on) LCyan else LLo, modifier = Modifier.size(26.dp)) }
+        Text(label + if (on) " · bật" else "", color = if (on) LCyan else LLo, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

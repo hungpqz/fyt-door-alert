@@ -30,6 +30,8 @@ enum class KeyAction(
     HOME("Về màn chính", KeyGroup.LAUNCHER),
     SWITCH_NEXT("Chuyển vòng: màn chính → Maps → bảng đồng hồ…", KeyGroup.LAUNCHER),
     GO_GAUGES("Chuyển sang bảng đồng hồ (tốc độ, vòng tua, xăng)", KeyGroup.LAUNCHER),
+    TOGGLE_WIFI("Bật / tắt Wi-Fi", KeyGroup.LAUNCHER),
+    TOGGLE_HOTSPOT("Bật / tắt phát Wi-Fi", KeyGroup.LAUNCHER),
     NIGHT_MODE("Màn tối bật/tắt", KeyGroup.LAUNCHER),
     ALL_APPS("Tất cả app", KeyGroup.LAUNCHER),
     EDIT_HOME("Sửa màn chính", KeyGroup.LAUNCHER),

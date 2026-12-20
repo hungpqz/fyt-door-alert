@@ -138,6 +138,7 @@ fun KeyMapScreen() {
         }
     }
 
+    var showGuide by remember { mutableStateOf(false) }
     target?.let { t ->
         val cur = map[t.code]
         ActionPicker(
@@ -154,9 +155,11 @@ fun KeyMapScreen() {
                 // Mới gán GIỮ LÂU mà chưa có chức năng BẤM: để bấm là "Về màn chính".
                 repo.set(b)
                 target = null
+                if (action == KeyAction.XIAOZHI) showGuide = true
             },
         )
     }
+    if (showGuide) XiaozhiGuideDialog(onClose = { showGuide = false })
 }
 
 private fun describe(a: KeyAction, arg: String?) =
