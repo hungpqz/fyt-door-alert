@@ -88,6 +88,8 @@ class CarToolExecutor(private val ctx: Context) {
                 ToolResult("Đã lưu địa chỉ ${cmd.place.labelVi}: ${cmd.address.trim()}.")
             }
             is CarCommand.Screen -> screen(cmd.action)
+            is CarCommand.PlayRadio -> radio(cmd.station)
+            is CarCommand.News -> news(cmd.topic)
             is CarCommand.Network -> ToolResult(
                 when (cmd.action) {
                     com.fytcan.core.assistant.NetAction.WIFI_ON -> NetControl.setWifi(ctx, true)
@@ -176,6 +178,27 @@ class CarToolExecutor(private val ctx: Context) {
             ScreenAction.MUSIC -> "Đã chuyển sang YouTube Music."
             ScreenAction.SWITCH_NEXT -> ""
         })
+    }
+
+    private fun radio(name: String): ToolResult {
+        val st = com.fytcan.core.assistant.Radio.match(name)
+            ?: return ToolResult("Chưa có kênh \"$name\". Các kênh có: ${com.fytcan.core.assistant.Radio.names()}.", true)
+        com.fytcan.dooralert.launcher.RadioPlayer.play(ctx, st)
+        return ToolResult("Đang mở ${st.name}.")
+    }
+
+    /** Tin VnExpress (gọi trên luồng nền: có mạng). */
+    fun news(topicSpoken: String?): ToolResult = runCatching {
+        val t = com.fytcan.core.assistant.News.topic(topicSpoken)
+        val c = java.net.URL(com.fytcan.core.assistant.News.url(t)).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000
+        c.setRequestProperty("User-Agent", "DoorAlert/1.0")
+        val xml = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val label = if (t == "tin-moi-nhat") "mới nhất" else (topicSpoken ?: t)
+        ToolResult(com.fytcan.core.assistant.News.forAssistant(label, com.fytcan.core.assistant.News.parse(xml)))
+    }.getOrElse {
+        Log.w(TAG, "Lấy tin lỗi", it)
+        ToolResult("Không lấy được tin lúc này (mạng?).", true)
     }
 
     private fun playSong(q: String): ToolResult {

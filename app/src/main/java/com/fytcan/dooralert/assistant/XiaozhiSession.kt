@@ -293,7 +293,9 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
     }
 
     private suspend fun runTool(cmd: CarCommand): ToolResult {
-        val r = withContext(Dispatchers.Main) { executor.execute(cmd) }
+        // Tin tức cần mạng: chạy trên luồng nền; các lệnh khác trên luồng chính như trước.
+        val r = if (cmd is com.fytcan.core.assistant.CarCommand.News) withContext(Dispatchers.IO) { executor.news(cmd.topic) }
+        else withContext(Dispatchers.Main) { executor.execute(cmd) }
         if (!r.isError && cmd.endsConversation()) endAfterSpeech = true
         return r
     }
