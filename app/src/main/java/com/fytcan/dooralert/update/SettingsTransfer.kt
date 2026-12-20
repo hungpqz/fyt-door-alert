@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Chuyển cài đặt từ bản thường sang bản hệ thống (hai gói khác nhau, không đọc dữ liệu của nhau được):
- * bản thường xuất zip vào Download (prefs/*.xml + files/*.json), bản hệ thống chọn file đó để nhập.
+ * bản thường xuất zip vào Download (prefs/<tên>.xml + files/<tên>.json), bản hệ thống chọn file đó để nhập.
  */
 object SettingsTransfer {
     private const val TAG = "DoorAlert"
