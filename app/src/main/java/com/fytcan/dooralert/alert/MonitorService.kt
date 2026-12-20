@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
  * Tự dừng khi bảng tắt, không ghi log và không có phím nào được gán.
  */
 class MonitorService : Service() {
+    private var safeStop = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var panel: SignalPanel
     private var listening: Set<CanKey> = emptySet()
@@ -46,6 +47,8 @@ class MonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
+        // Chế độ an toàn (app lỗi lặp lại): không chạy dịch vụ nền.
+        if (com.fytcan.dooralert.CrashGuard.safeMode(this)) { safeStop = true; stopSelf(); return }
         val settings = Graph.settings(this)
         panel = SignalPanel(this) {
             settings.setPanelEnabled(false)
@@ -133,7 +136,10 @@ class MonitorService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (safeStop) return START_NOT_STICKY
+        return START_STICKY
+    }
 
     /** Người dùng gỡ app khỏi danh sách gần đây / "Xóa hết": hẹn tự bật lại. */
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -142,6 +148,7 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
+        if (safeStop) { super.onDestroy(); return }
         scope.cancel()
         ObdManager.stop()
         Graph.source(this).stopListening(listening)

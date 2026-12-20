@@ -1,5 +1,6 @@
 package com.fytcan.dooralert.ui
 
+import com.fytcan.dooralert.CrashGuard
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // App vừa bị lỗi: hiện nội dung lỗi trước (giao diện Android thuần, không Compose) để chụp gửi đi.
+        CrashGuard.recent(this)?.let { showCrash(it); return }
         // Mở app cũng là một cơ hội để (khởi động lại) service.
         Autostart.ensure(this, "mở app")
         Autostart.applyRecents(this, false)
@@ -122,6 +125,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun showCrash(text: String) {
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(0xFFFFFFFF.toInt())
+        }
+        col.addView(android.widget.TextView(this).apply {
+            textSize = 20f; setTextColor(0xFFB00020.toInt())
+            this.text = "DoorAlert vừa bị lỗi" + if (CrashGuard.safeMode(this@MainActivity)) " (chế độ an toàn: dịch vụ nền đang tắt)" else ""
+        })
+        col.addView(android.widget.TextView(this).apply {
+            textSize = 13f; setTextColor(0xFF000000.toInt()); setTextIsSelectable(true)
+            typeface = android.graphics.Typeface.MONOSPACE
+            this.text = "Chụp màn này gửi cho người viết app.\n\n$text"
+        })
+        col.addView(android.widget.Button(this).apply {
+            this.text = "Xóa lỗi và mở lại app"
+            setOnClickListener { CrashGuard.clear(this@MainActivity); recreate() }
+        })
+        setContentView(android.widget.ScrollView(this).apply { addView(col) })
     }
 
     /** Bấm Home khi đang ở DoorAlert: về màn chính, thoát ngăn app / chế độ sửa. */

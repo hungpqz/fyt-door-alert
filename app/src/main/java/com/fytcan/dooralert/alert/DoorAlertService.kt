@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
  * Chỉ nghe các mã trong hồ sơ xe (không quét toàn bộ). Đổi hồ sơ ở màn Cửa có hiệu lực ngay.
  */
 class DoorAlertService : Service() {
+    private var safeStop = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var overlay: OverlayController
     private lateinit var beeper: Beeper
@@ -61,6 +62,8 @@ class DoorAlertService : Service() {
     override fun onCreate() {
         super.onCreate()
         startAsForeground("Đang theo dõi cửa")
+        // Chế độ an toàn (app lỗi lặp lại): không chạy dịch vụ nền.
+        if (com.fytcan.dooralert.CrashGuard.safeMode(this)) { safeStop = true; stopSelf(); return }
         overlay = OverlayController(this) { render(sm.mute(System.currentTimeMillis())) }
         val settings = Graph.settings(this)
         beeper = Beeper(this, { settings.beepVolume }, { settings.beepStream }, { settings.duckMusic })
@@ -130,6 +133,7 @@ class DoorAlertService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (safeStop) return START_NOT_STICKY
         if (intent?.action == ACTION_TEST) testUntil = System.currentTimeMillis() + 6_000
         if (intent?.action == ACTION_MUTE) render(sm.mute(System.currentTimeMillis()))
         return START_STICKY
@@ -142,6 +146,7 @@ class DoorAlertService : Service() {
     }
 
     override fun onDestroy() {
+        if (safeStop) { super.onDestroy(); return }
         _running.value = false
         scope.cancel()
         runCatching { unregisterReceiver(wakeReceiver) }

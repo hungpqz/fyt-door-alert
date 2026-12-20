@@ -32,6 +32,7 @@ object Autostart {
         val c = ctx.applicationContext
         logLastExit(c)
         log(c, reason)
+        if (com.fytcan.dooralert.CrashGuard.safeMode(c)) { log(c, "chế độ an toàn: không chạy dịch vụ"); return }
         val s = Graph.settings(c)
         if (s.alertEnabled.value && !DoorAlertService.running.value) DoorAlertService.start(c)
         if (s.wantsMonitor || Graph.keys(c).map.value.isNotEmpty() || com.fytcan.dooralert.obd.ObdWidget.hasWidgets(c)) {
@@ -101,7 +102,7 @@ object Autostart {
 
     private fun scheduleWatchdog(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
-        if (js.getPendingJob(JOB_ID) != null) return
+        if (runCatching { js.getPendingJob(JOB_ID) }.getOrNull() != null) return
         val job = JobInfo.Builder(JOB_ID, ComponentName(c, WatchdogJob::class.java))
             .setPeriodic(15 * 60 * 1000L)
             .setPersisted(true)

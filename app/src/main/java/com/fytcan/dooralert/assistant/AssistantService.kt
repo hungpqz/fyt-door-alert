@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
  * Chạy khi đang nói chuyện hoặc khi bật nút nổi; tự tắt sau 1 phút rảnh nếu không có nút nổi.
  */
 class AssistantService : Service() {
+    private var safeStop = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var overlay: AssistantOverlay
     private var idleStop: Job? = null
@@ -35,6 +36,8 @@ class AssistantService : Service() {
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
+        // Chế độ an toàn (app lỗi lặp lại): không chạy dịch vụ nền.
+        if (com.fytcan.dooralert.CrashGuard.safeMode(this)) { safeStop = true; stopSelf(); return }
         val s = Assistant.session(this)
         val prefs = AssistantPrefs.get(this)
         overlay = AssistantOverlay(this, onMic = { s.toggle() }, onClose = { s.stop() })
@@ -49,6 +52,7 @@ class AssistantService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (safeStop) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_TALK -> Assistant.session(this).toggle()
             ACTION_STOP -> Assistant.session(this).stop()
@@ -57,6 +61,7 @@ class AssistantService : Service() {
     }
 
     override fun onDestroy() {
+        if (safeStop) { super.onDestroy(); return }
         scope.cancel()
         overlay.hide()
         Assistant.session(this).stop()
