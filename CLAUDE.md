@@ -60,7 +60,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../launcher/ LauncherPrefs (dock, lưới widget, màn tối), FuelMonitor (MonitorService gọi mỗi giây),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai)
-- app/ .../diag/     DiagTest + DiagRegistry + SystemTests, mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
+- app/ .../diag/     DiagTest + DiagRegistry + SystemTests (FirmwareKeyTest: firmware có ký bằng khóa AOSP công khai không, core PlatformKey), mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
                      thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.14: bản nháp 3b không widget: khung Đang phát
                      (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripRecorder, TripMonitor; 0.15: tắt máy hiện bảng tổng kết 10 s, lưu trips.csv)), LauncherSettings (có DPI + cỡ widget),

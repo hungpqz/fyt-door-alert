@@ -28,6 +28,7 @@ interface DiagTest {
 
 object DiagRegistry {
     val all: List<DiagTest> = listOf(
+        FirmwareKeyTest,
         MemoryStorageTest,
         CpuThermalTest,
         RemovableStorageTest,

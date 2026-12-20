@@ -19,6 +19,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
 import android.telephony.TelephonyManager
+import android.os.Build
+import android.util.Log
+import com.fytcan.core.PlatformKey
 import com.fytcan.dooralert.Graph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -239,6 +242,37 @@ object SpeakerTest : DiagTest {
         Thread.sleep(3_200)
         t.release()
         DiagResult(DiagStatus.CONFIRM, "Bạn có nghe trái trước, phải sau không? (Fader trước/sau nằm trong MCU, không kiểm được)")
+    }
+}
+
+/**
+ * Firmware ký bằng khóa nào: đọc chữ ký gói hệ thống "android" (chỉ đọc). Khớp khóa platform
+ * thử nghiệm công khai của AOSP = có thể làm bản DoorAlert chạy như app hệ thống (android.uid.system).
+ */
+object FirmwareKeyTest : DiagTest {
+    override val id = "firmware_key"
+    override val title = "Khóa ký firmware (bản app hệ thống)"
+    override val hint = "Chỉ đọc chữ ký của hệ thống, không thay đổi gì. KHỚP = DoorAlert có thể làm bản app hệ thống " +
+        "(ô YouTube Music / Maps như launcher gốc, tự ẩn cửa sổ nổi)."
+
+    override suspend fun run(context: Context): DiagResult {
+        val pm = context.packageManager
+        fun sha(pkg: String): String? = runCatching {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()?.toByteArray()?.let(PlatformKey::sha256)
+        }.getOrNull()
+        val sys = sha("android") ?: return DiagResult(DiagStatus.SKIP, "Không đọc được chữ ký của gói hệ thống android")
+        val syu = sha("com.syu.ms")
+        val syuText = when (syu) { null -> "không có"; sys -> "cùng khóa"; else -> "khóa khác" }
+        val match = PlatformKey.isAospTestKey(sys)
+        Log.i("DoorAlert", "Khóa firmware: $sys tags=${Build.TAGS} com.syu.ms=$syuText khớp AOSP=$match")
+        return DiagResult(
+            if (match) DiagStatus.PASS else DiagStatus.FAIL,
+            "Khớp khóa AOSP công khai: ${if (match) "CÓ" else "KHÔNG"} · khóa ${PlatformKey.short(sys)} · " +
+                "nhãn ${Build.TAGS} · com.syu.ms: $syuText",
+        )
     }
 }
 
