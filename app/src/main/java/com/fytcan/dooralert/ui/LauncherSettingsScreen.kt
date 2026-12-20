@@ -50,100 +50,100 @@ import kotlinx.coroutines.delay
 /** Cài đặt riêng của màn HOME (mở bằng nút bánh răng trên thanh trạng thái). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LauncherSettingsScreen(go: (Screen) -> Unit) {
+fun LauncherSettingsScreen(go: (Screen) -> Unit) = SettingsHub(go, SettingsCat.MAIN)
+
+/** Màn HOME mặc định + mở launcher FYT gốc. */
+@Composable
+internal fun HomeSection() {
+    val ctx = LocalContext.current
+    var isDefault by remember { mutableStateOf(Apps.isDefaultHome(ctx)) }
+    LaunchedEffect(Unit) { while (true) { isDefault = Apps.isDefaultHome(ctx); delay(2_000) } }
+    if (isDefault) {
+        InfoCard("DoorAlert đang là màn HOME mặc định", "Nút Home của màn và vô lăng sẽ về màn này.", androidx.compose.ui.graphics.Color(0xFFE8F5E9))
+    } else {
+        InfoCard(
+            "DoorAlert chưa là màn HOME mặc định",
+            "Bấm nút dưới để chọn. Nếu máy không mở được trang chọn: Cài đặt → Factory (mã 3368) → " +
+                "Home Launcher Selection (mã 8086) → chọn DoorAlert.",
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { openHomeChooser(ctx) }) { Text("Chọn màn HOME mặc định") }
+        OutlinedButton(onClick = {
+            val other = Apps.otherHomes(ctx).firstOrNull()
+            if (other == null) Toast.makeText(ctx, "Không thấy launcher khác", Toast.LENGTH_SHORT).show()
+            else Apps.launch(ctx, other.component)
+        }) { Text("Mở launcher FYT gốc") }
+    }
+
+}
+
+/** Dock 4 + micro + 4. */
+@Composable
+internal fun DockSection(go: (Screen) -> Unit) {
     val ctx = LocalContext.current
     val prefs = LauncherPrefs.get(ctx)
     val dock by prefs.dock.collectAsState()
-    val nightAuto by prefs.nightAuto.collectAsState()
-    val fuelVoice by prefs.fuelVoice.collectAsState()
-    var bright by remember { mutableFloatStateOf(prefs.nightBrightness.toFloat()) }
-    var isDefault by remember { mutableStateOf(Apps.isDefaultHome(ctx)) }
-    LaunchedEffect(Unit) { while (true) { isDefault = Apps.isDefaultHome(ctx); delay(2_000) } }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        SectionTitle("Màn HOME")
-        if (isDefault) {
-            InfoCard("DoorAlert đang là màn HOME mặc định", "Nút Home của màn và vô lăng sẽ về màn này.", androidx.compose.ui.graphics.Color(0xFFE8F5E9))
-        } else {
-            InfoCard(
-                "DoorAlert chưa là màn HOME mặc định",
-                "Bấm nút dưới để chọn. Nếu máy không mở được trang chọn: Cài đặt → Factory (mã 3368) → " +
-                    "Home Launcher Selection (mã 8086) → chọn DoorAlert.",
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openHomeChooser(ctx) }) { Text("Chọn màn HOME mặc định") }
-            OutlinedButton(onClick = {
-                val other = Apps.otherHomes(ctx).firstOrNull()
-                if (other == null) Toast.makeText(ctx, "Không thấy launcher khác", Toast.LENGTH_SHORT).show()
-                else Apps.launch(ctx, other.component)
-            }) { Text("Mở launcher FYT gốc") }
-        }
-
-        SectionTitle("Màn chính")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { LauncherBus.edit.value = true; go(Screen.Home) }) { Text("Sửa dock màn chính") }
-            OutlinedButton(onClick = { prefs.resetDock() }) { Text("Dock về mặc định") }
-        }
-        Text("Ô dock hiện tại:", modifier = Modifier.padding(top = 8.dp))
-        dock.forEachIndexed { i, s ->
-            val name = when (s) {
-                DockSlot.AllApps -> "Tất cả app"
-                DockSlot.Empty -> "Trống"
-                is DockSlot.App -> Dock.resolve(s) { Apps.installed(ctx, it) }?.let { Apps.label(ctx, it) } ?: "Chưa cài (${s.packages.first()})"
-            }
-            Text("${if (i < 4) "Trái" else "Phải"} ${i % 4 + 1}: $name")
-        }
-        Text("Giữ lâu một ô dock trên màn chính để đổi app.", modifier = Modifier.padding(top = 4.dp))
-
-        SectionTitle("Khung giữa màn chính")
-        PanelSettings()
-
-        SectionTitle("Chuyển nhanh bằng một phím")
-        SwitchSettings()
-
-        SectionTitle("Bản hệ thống")
-        SystemEditionSettings()
-
-        SectionTitle("Nhạc và chuyến đi")
-        MusicAndTrip()
-
-        SectionTitle("Màn tối")
-        Text("Tự vào màn tối khi không chạm:")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (m in listOf(0, 2, 5, 10, 15, 30)) {
-                FilterChip(selected = nightAuto == m, onClick = { prefs.setNightAuto(m) },
-                    label = { Text(if (m == 0) "Tắt" else "$m phút") })
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Độ sáng màn tối: ${bright.toInt()}%")
-            Spacer(Modifier.width(12.dp))
-            Slider(value = bright, onValueChange = { bright = it }, onValueChangeFinished = { prefs.nightBrightness = bright.toInt() },
-                valueRange = 1f..30f, modifier = Modifier.width(320.dp))
-        }
-        Button(onClick = { LauncherBus.night.value = true; go(Screen.Home) }) { Text("Thử màn tối") }
-        Text("Có thể gán phím vô lăng cho \"Bật/tắt màn tối\" ở Cài đặt → Gán phím xe.")
-
-        SectionTitle("Cảnh báo xăng")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = fuelVoice, onCheckedChange = { prefs.setFuelVoice(it) })
-            Spacer(Modifier.width(8.dp))
-            Text("Đọc \"Sắp hết xăng\" khi dưới 10% và nhắc lại dưới 5% (cần bộ OBD2)")
-        }
-
-        SectionTitle("Khác")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { go(Screen.Settings) }) { Text("Cài đặt DoorAlert (cửa, OBD, Xiaozhi, log…)") }
-            OutlinedButton(onClick = { go(Screen.Dashboard) }) { Text("Bảng đồng hồ cũ") }
-        }
-        Spacer(Modifier.fillMaxWidth().padding(24.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { LauncherBus.edit.value = true; go(Screen.Home) }) { Text("Sửa dock màn chính") }
+        OutlinedButton(onClick = { prefs.resetDock() }) { Text("Dock về mặc định") }
     }
+    Text("Ô dock hiện tại:", modifier = Modifier.padding(top = 8.dp))
+    dock.forEachIndexed { i, s ->
+        val name = when (s) {
+            DockSlot.AllApps -> "Tất cả app"
+            DockSlot.Empty -> "Trống"
+            is DockSlot.App -> Dock.resolve(s) { Apps.installed(ctx, it) }?.let { Apps.label(ctx, it) } ?: "Chưa cài (${s.packages.first()})"
+        }
+        Text("${if (i < 4) "Trái" else "Phải"} ${i % 4 + 1}: $name")
+    }
+    Text("Giữ lâu một ô dock trên màn chính để đổi app.", modifier = Modifier.padding(top = 4.dp))
+
+}
+
+/** Màn tối: tự vào sau N phút, độ sáng, thử. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NightSection(go: (Screen) -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val nightAuto by prefs.nightAuto.collectAsState()
+    var bright by remember { mutableFloatStateOf(prefs.nightBrightness.toFloat()) }
+    Text("Tự vào màn tối khi không chạm:")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (m in listOf(0, 2, 5, 10, 15, 30)) {
+            FilterChip(selected = nightAuto == m, onClick = { prefs.setNightAuto(m) },
+                label = { Text(if (m == 0) "Tắt" else "$m phút") })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Độ sáng màn tối: ${bright.toInt()}%")
+        Spacer(Modifier.width(12.dp))
+        Slider(value = bright, onValueChange = { bright = it }, onValueChangeFinished = { prefs.nightBrightness = bright.toInt() },
+            valueRange = 1f..30f, modifier = Modifier.width(320.dp))
+    }
+    Button(onClick = { LauncherBus.night.value = true; go(Screen.Home) }) { Text("Thử màn tối") }
+    Text("Có thể gán phím vô lăng cho \"Bật/tắt màn tối\" ở Cài đặt → Gán phím xe.")
+
+}
+
+/** Đọc cảnh báo sắp hết xăng. */
+@Composable
+internal fun FuelVoiceSection() {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val fuelVoice by prefs.fuelVoice.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = fuelVoice, onCheckedChange = { prefs.setFuelVoice(it) })
+        Spacer(Modifier.width(8.dp))
+        Text("Đọc \"Sắp hết xăng\" khi dưới 10% và nhắc lại dưới 5% (cần bộ OBD2)")
+    }
+
 }
 
 /** Quyền đọc bài đang phát, 6 nút Phát nhanh (sửa tại chỗ, không hộp thoại), thông số ước lượng km còn đi được. */
 @Composable
-private fun MusicAndTrip() {
+internal fun MusicAndTrip() {
     val ctx = LocalContext.current
     val prefs = LauncherPrefs.get(ctx)
     val quick by prefs.quick.collectAsState()

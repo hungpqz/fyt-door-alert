@@ -494,7 +494,7 @@ private fun CarCard(d: DashData, modifier: Modifier) {
 private val LRed = Color(0xFFF87171)
 private val QuickColors = listOf(0xFF7C2D52, 0xFF5B3A8C, 0xFF7A4A1E, 0xFF1E5A7A, 0xFF2F6B4F, 0xFF3A4A8C).map { Color(it) }
 
-/** Khung giữa dạng bảng đồng hồ: tốc độ, vòng tua (vòng cung), xăng, nước làm mát, tải máy, ắc quy. */
+/** Khung giữa dạng bảng đồng hồ: chỉ hai đồng hồ tốc độ và vòng tua (xăng, nước, ắc quy đã có trên thanh trạng thái). */
 @Composable
 private fun GaugesPanel(d: DashData, fuelPct: Double?, modifier: Modifier) {
     Column(
@@ -505,12 +505,6 @@ private fun GaugesPanel(d: DashData, fuelPct: Double?, modifier: Modifier) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ArcGauge(d.speed, Dashboard.SPEED_MAX, null, "km/h", "Tốc độ", LCyan, Modifier.weight(1f).fillMaxHeight())
             ArcGauge(d.rpm, Dashboard.RPM_MAX, Dashboard.RPM_RED, "v/ph", "Vòng tua", LOk, Modifier.weight(1f).fillMaxHeight())
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GaugeTile("Xăng", fuelPct?.let { "%.0f".format(it) }, "%", Modifier.weight(1f))
-            GaugeTile("Nước mát", d.coolant?.value?.let { "%.0f".format(it) }, "°C", Modifier.weight(1f))
-            GaugeTile("Tải máy", d.load?.value?.let { "%.0f".format(it) }, "%", Modifier.weight(1f))
-            GaugeTile("Ắc quy", d.voltage?.value?.let { "%.1f".format(it) }, "V", Modifier.weight(1f))
         }
     }
 }
@@ -544,16 +538,6 @@ private fun ArcGauge(
     }
 }
 
-@Composable
-private fun GaugeTile(label: String, value: String?, unit: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(LTile).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(label, color = LLo, fontSize = 13.sp)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value ?: "--", color = LHi, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(" $unit", color = LLo, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
-        }
-    }
-}
 
 /**
  * Khung giữa chứa app thật (YouTube Music / Maps) bằng ngăn PiP ghim của firmware FYT (bản hệ thống).

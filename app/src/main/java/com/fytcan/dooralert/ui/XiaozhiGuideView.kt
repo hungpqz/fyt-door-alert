@@ -21,10 +21,10 @@ import com.fytcan.core.assistant.XiaozhiGuide
 
 /** Danh sách lệnh nói cho Xiaozhi, chia nhóm. [light] = chữ sáng cho nền tối (màn chính). */
 @Composable
-fun XiaozhiGuideList(light: Boolean, modifier: Modifier = Modifier) {
+fun XiaozhiGuideList(light: Boolean, modifier: Modifier = Modifier, scroll: Boolean = true) {
     val head = if (light) Color(0xFF22D3EE) else Color(0xFF00838F)
     val body = if (light) Color(0xFFE6EDF3) else Color(0xFF202020)
-    Column(modifier.verticalScroll(rememberScrollState())) {
+    Column(if (scroll) modifier.verticalScroll(rememberScrollState()) else modifier) {
         Text(
             "Bấm nút micro (hoặc phím đã gán) rồi nói tự nhiên, không cần đúng từng chữ. Ví dụ:",
             color = body, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp),
