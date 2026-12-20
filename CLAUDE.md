@@ -51,7 +51,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
                Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle), PlatformKey, TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
-               assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
+               assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), Radio (kênh VOV/VOH/Hà Nội, khớp tên nói), News (RSS VnExpress → tóm tắt), MicGain (độ nhạy micro), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
 - app/ .../bridge/   SyuIpcSpec (mọi hằng số Binder), ReadOnlySyuModule, ModuleCallbackBinder, AirControl (phím điều hòa),
@@ -65,7 +65,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../assistant/ XiaozhiSession (WebSocket OkHttp + mic/TTS Opus), AudioIo, CarToolExecutor (intent: YT Music,
                      Maps, âm lượng, YouTube, mở app), AssistantService (+ nút nổi AssistantOverlay), TalkActivity
                      (biểu tượng "Xiaozhi"), AssistantPrefs (địa chỉ Nhà/Công ty/Trường, lệnh tùy chỉnh)
-- app/ .../launcher/ NetControl (Wi-Fi / phát Wi-Fi: nút cạnh micro, lệnh Xiaozhi self.network.control, phím xe),
+- app/ .../launcher/ RadioPlayer (radio trực tuyến: MediaPlayer + MediaSession, link chính thức hoặc tra Radio Browser),
+                     NetControl (Wi-Fi / phát Wi-Fi: nút cạnh micro, lệnh Xiaozhi self.network.control, phím xe),
                      PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống), Switcher (chuyển nhanh: phím/Xiaozhi,
                      core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển), FuelMonitor (MonitorService gọi mỗi giây),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
