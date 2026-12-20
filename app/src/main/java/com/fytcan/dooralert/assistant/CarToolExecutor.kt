@@ -179,6 +179,21 @@ class CarToolExecutor(private val ctx: Context) {
     }
 
     private fun playSong(q: String): ToolResult {
+        // 0) YouTube Music đang chạy: gửi "phát theo tìm kiếm" thẳng vào phiên phát nhạc của nó (như Android Auto),
+        //    không mở app lên, nên app trong khung giữa (bản hệ thống) không bị kéo ra toàn màn hình.
+        com.fytcan.dooralert.launcher.NowPlaying.controllerOf(ctx, YT_MUSIC)?.let { c ->
+            val actions = c.playbackState?.actions ?: 0L
+            val canSearch = actions and android.media.session.PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L
+            if (canSearch) {
+                val extras = android.os.Bundle().apply {
+                    putString(SearchManager.QUERY, q)
+                    putString(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                }
+                val ok = runCatching { c.transportControls.playFromSearch(q, extras) }
+                    .onFailure { android.util.Log.w("Assistant", "playFromSearch lỗi", it) }.isSuccess
+                if (ok) return ToolResult("Đã phát \"$q\" trên YouTube Music.")
+            }
+        }
         // 1) Phát luôn theo tìm kiếm (cách trợ lý giọng nói chuẩn của Android).
         val play = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
             .setPackage(YT_MUSIC)

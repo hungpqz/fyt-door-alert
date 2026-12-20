@@ -82,6 +82,15 @@ object NowPlaying {
         m.getActiveSessions(ComponentName(appPkg ?: return emptyList(), MediaListener::class.java.name))
     }.getOrDefault(emptyList())
 
+    /**
+     * Phiên phát nhạc đang chạy của [pkg] (cần quyền đọc thông báo; bản hệ thống luôn có).
+     * Dùng để ra lệnh thẳng cho app (phát theo tìm kiếm…) mà không phải mở app lên.
+     */
+    fun controllerOf(ctx: Context, pkg: String): MediaController? = runCatching {
+        val m = ctx.getSystemService(MediaSessionManager::class.java)
+        m.getActiveSessions(ComponentName(ctx, MediaListener::class.java)).firstOrNull { it.packageName == pkg }
+    }.getOrNull()
+
     private var appPkg: String? = null
     fun bind(ctx: Context) { appPkg = ctx.packageName }
 
