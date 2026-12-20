@@ -14,7 +14,12 @@ enum class SwitchTarget(val labelVi: String) {
  * [current] = màn đang ở (null nếu đang ở app khác ngoài vòng): khi đó về màn đầu tiên của vòng.
  */
 object SwitchCycle {
-    val DEFAULT = listOf(SwitchTarget.HOME, SwitchTarget.MAPS, SwitchTarget.GAUGES)
+    val DEFAULT = listOf(SwitchTarget.HOME, SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.GAUGES)
+
+    /** Vòng trong khung giữa (bản hệ thống): bỏ Màn chính; ít hơn 2 màn thì dùng Maps → nhạc → đồng hồ. */
+    fun panelOrder(order: List<SwitchTarget>): List<SwitchTarget> =
+        order.filter { it != SwitchTarget.HOME }.takeIf { it.size >= 2 }
+            ?: listOf(SwitchTarget.MAPS, SwitchTarget.MUSIC, SwitchTarget.GAUGES)
 
     fun next(order: List<SwitchTarget>, current: SwitchTarget?): SwitchTarget {
         val o = order.ifEmpty { DEFAULT }
@@ -48,7 +53,10 @@ object PinnedStack {
     fun outsidePinned(windowingMode: Int, displayId: Int): Boolean =
         (displayId > 0) || (windowingMode >= 0 && windowingMode != MODE_FYT_PINNED && windowingMode != MODE_PINNED)
 
-    /** Phải dừng app trước khi mở vào ngăn ghim: đổi khung / đổi app, hoặc app đang có cửa sổ ngoài ngăn. */
-    fun needsRestart(rectOrAppChanged: Boolean, anyOutside: Boolean, running: Boolean): Boolean =
-        running && (rectOrAppChanged || anyOutside)
+    /**
+     * Phải dừng app trước khi mở vào ngăn ghim: khung đổi chỗ / cỡ, hoặc app đang có cửa sổ ngoài ngăn.
+     * Chỉ đổi app trong khung (xoay vòng) thì không dừng, để nhạc / dẫn đường không bị ngắt.
+     */
+    fun needsRestart(rectChanged: Boolean, anyOutside: Boolean, running: Boolean): Boolean =
+        running && (rectChanged || anyOutside)
 }

@@ -52,6 +52,8 @@ fun PanelSettings() {
             onClick = { prefs.setPanelApp(PinnedPip.YT_MUSIC) }, label = { Text("YouTube Music (app thật)") })
         FilterChip(selected = sys && panel == PinnedPip.MAPS, enabled = sys,
             onClick = { prefs.setPanelApp(PinnedPip.MAPS) }, label = { Text("Google Maps (app thật)") })
+        FilterChip(selected = sys && panel == LauncherPrefs.PANEL_GAUGES, enabled = sys,
+            onClick = { prefs.setPanelApp(LauncherPrefs.PANEL_GAUGES) }, label = { Text("Bảng đồng hồ") })
     }
     if (sys) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -69,7 +71,11 @@ fun SwitchSettings() {
     val ctx = LocalContext.current
     val prefs = LauncherPrefs.get(ctx)
     val order by prefs.switchOrder.collectAsState()
-    Text("Phím \"Chuyển vòng\" (và câu \"chuyển màn hình\" với Xiaozhi) đi lần lượt qua các màn đã chọn:")
+    Text(
+        if (PinnedPip.available) "Bản hệ thống: phím \"Chuyển vòng\" (và câu \"chuyển màn hình\" với Xiaozhi) đổi nội dung KHUNG GIỮA " +
+            "lần lượt qua các màn đã chọn (bỏ Màn chính). Đang ở app khác thì lần bấm đầu về màn chính."
+        else "Phím \"Chuyển vòng\" (và câu \"chuyển màn hình\" với Xiaozhi) đi lần lượt qua các màn đã chọn:",
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
         for (t in SwitchTarget.entries) {
             FilterChip(selected = t in order, onClick = {

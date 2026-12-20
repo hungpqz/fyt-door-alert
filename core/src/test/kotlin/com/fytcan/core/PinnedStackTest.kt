@@ -22,9 +22,9 @@ class PinnedStackTest {
 
     @Test
     fun restartRules() {
-        assertTrue(PinnedStack.needsRestart(rectOrAppChanged = false, anyOutside = true, running = true))
-        assertTrue(PinnedStack.needsRestart(rectOrAppChanged = true, anyOutside = false, running = true))
-        assertFalse(PinnedStack.needsRestart(rectOrAppChanged = false, anyOutside = false, running = true))
-        assertFalse(PinnedStack.needsRestart(rectOrAppChanged = true, anyOutside = true, running = false))
+        assertTrue(PinnedStack.needsRestart(rectChanged = false, anyOutside = true, running = true))
+        assertTrue(PinnedStack.needsRestart(rectChanged = true, anyOutside = false, running = true))
+        assertFalse(PinnedStack.needsRestart(rectChanged = false, anyOutside = false, running = true))
+        assertFalse(PinnedStack.needsRestart(rectChanged = true, anyOutside = true, running = false))
     }
 }

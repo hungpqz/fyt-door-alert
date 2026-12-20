@@ -12,15 +12,24 @@ class SwitcherTest {
     fun cyclesInOrder() {
         val o = SwitchCycle.DEFAULT
         assertEquals(MAPS, SwitchCycle.next(o, HOME))
-        assertEquals(GAUGES, SwitchCycle.next(o, MAPS))
+        assertEquals(MUSIC, SwitchCycle.next(o, MAPS))
+        assertEquals(GAUGES, SwitchCycle.next(o, MUSIC))
         assertEquals(HOME, SwitchCycle.next(o, GAUGES))
     }
 
     @Test
     fun outsideCycleGoesToFirst() {
         assertEquals(HOME, SwitchCycle.next(SwitchCycle.DEFAULT, null))
-        assertEquals(HOME, SwitchCycle.next(SwitchCycle.DEFAULT, MUSIC))
+        assertEquals(HOME, SwitchCycle.next(listOf(HOME, MAPS, GAUGES), MUSIC))
         assertEquals(MAPS, SwitchCycle.next(listOf(MAPS, MUSIC), GAUGES))
+    }
+
+    @Test
+    fun panelOrderSkipsHome() {
+        assertEquals(listOf(MAPS, MUSIC, GAUGES), SwitchCycle.panelOrder(SwitchCycle.DEFAULT))
+        assertEquals(listOf(MAPS, GAUGES), SwitchCycle.panelOrder(listOf(HOME, MAPS, GAUGES)))
+        assertEquals(listOf(MAPS, MUSIC, GAUGES), SwitchCycle.panelOrder(listOf(HOME, MAPS)))
+        assertEquals(GAUGES, SwitchCycle.next(SwitchCycle.panelOrder(SwitchCycle.DEFAULT), MUSIC))
     }
 
     @Test

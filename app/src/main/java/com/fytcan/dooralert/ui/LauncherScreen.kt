@@ -255,7 +255,8 @@ private fun LauncherContent(go: (Screen) -> Unit) {
 
     // Khung giữa: app chạy thật trong ngăn PiP ghim (bản hệ thống) hoặc khung Đang phát.
     val panelApp by prefs.panelApp.collectAsState()
-    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING
+    val gaugesPanel = PinnedPip.available && panelApp == LauncherPrefs.PANEL_GAUGES
+    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
     LaunchedEffect(hostApp) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
@@ -286,7 +287,9 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CarCard(d, Modifier.width(270.dp).fillMaxHeight())
-                if (hostApp) {
+                if (gaugesPanel) {
+                    GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
+                } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),
@@ -465,6 +468,67 @@ private fun CarCard(d: DashData, modifier: Modifier) {
 private val LRed = Color(0xFFF87171)
 private val QuickColors = listOf(0xFF7C2D52, 0xFF5B3A8C, 0xFF7A4A1E, 0xFF1E5A7A, 0xFF2F6B4F, 0xFF3A4A8C).map { Color(it) }
 
+/** Khung giữa dạng bảng đồng hồ: tốc độ, vòng tua (vòng cung), xăng, nước làm mát, tải máy, ắc quy. */
+@Composable
+private fun GaugesPanel(d: DashData, fuelPct: Double?, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ArcGauge(d.speed, Dashboard.SPEED_MAX, null, "km/h", "Tốc độ", LCyan, Modifier.weight(1f).fillMaxHeight())
+            ArcGauge(d.rpm, Dashboard.RPM_MAX, Dashboard.RPM_RED, "v/ph", "Vòng tua", LOk, Modifier.weight(1f).fillMaxHeight())
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GaugeTile("Xăng", fuelPct?.let { "%.0f".format(it) }, "%", Modifier.weight(1f))
+            GaugeTile("Nước mát", d.coolant?.value?.let { "%.0f".format(it) }, "°C", Modifier.weight(1f))
+            GaugeTile("Tải máy", d.load?.value?.let { "%.0f".format(it) }, "%", Modifier.weight(1f))
+            GaugeTile("Ắc quy", d.voltage?.value?.let { "%.1f".format(it) }, "V", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ArcGauge(
+    v: com.fytcan.core.DashValue?, max: Double, red: Double?, unit: String, label: String, tint: Color, modifier: Modifier,
+) {
+    val frac = ((v?.value ?: 0.0) / max).coerceIn(0.0, 1.0).toFloat()
+    val color = when {
+        v == null -> LLo
+        v.stale -> Color(0xFFFBBF24)
+        red != null && v.value >= red -> LBad
+        else -> tint
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+            val side = minOf(size.width, size.height)
+            val tl = androidx.compose.ui.geometry.Offset((size.width - side) / 2, (size.height - side) / 2)
+            val sz = androidx.compose.ui.geometry.Size(side, side)
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = side * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawArc(LTile, 135f, 270f, false, tl, sz, style = stroke)
+            if (red != null) drawArc(LBad.copy(alpha = 0.35f), 135f + 270f * (red / max).toFloat(), 270f * (1 - (red / max).toFloat()), false, tl, sz, style = stroke)
+            drawArc(color, 135f, 270f * frac, false, tl, sz, style = stroke)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(v?.value?.let { "%.0f".format(it) } ?: "--", color = color, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
+            Text(unit, color = LLo, fontSize = 15.sp)
+            Text(label, color = LLo, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun GaugeTile(label: String, value: String?, unit: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(LTile).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, color = LLo, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value ?: "--", color = LHi, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(" $unit", color = LLo, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
+        }
+    }
+}
+
 /**
  * Khung giữa chứa app thật (YouTube Music / Maps) bằng ngăn PiP ghim của firmware FYT (bản hệ thống).
  * Khung Compose chỉ là chỗ giữ: đo vị trí trên màn rồi nhờ firmware đặt app đè đúng chỗ đó.
@@ -485,15 +549,16 @@ private fun AppPanel(pkg: String, show: Boolean, modifier: Modifier) {
     }
     var rect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var tries by remember { mutableStateOf(0) }
-    val want = show && resumed && rect != null
-    LaunchedEffect(want, rect, pkg, tries) {
-        if (want) {
-            delay(300)
-            if (PinnedPip.shownPackage != pkg || tries > 0) PinnedPip.show(ctx, pkg, rect!!)
+    // App khác đang ở trên (màn chính bị che): KHÔNG đụng ngăn ghim, firmware tự chỉ hiện nó trên màn chính.
+    // Ẩn ngăn khiến nút Back của app khác quay về app trong ngăn thay vì màn chính.
+    // Chỉ ẩn khi chính DoorAlert che khung (màn tối, ngăn app, hộp thoại, bảng tổng kết, cảnh báo xăng).
+    LaunchedEffect(show, resumed, rect, pkg, tries) {
+        if (!resumed) return@LaunchedEffect
+        val r = rect ?: return@LaunchedEffect
+        delay(300)
+        if (show) {
+            if (PinnedPip.shownPackage != pkg || tries > 0) PinnedPip.request(ctx, pkg, r)
         } else {
-            // Mở app vào ngăn ghim có thể làm màn chính tạm mất "resumed": chờ qua lúc đó rồi mới ẩn.
-            val since = android.os.SystemClock.uptimeMillis() - PinnedPip.lastShowUptime
-            delay(if (since < 3_000) 3_300 - since else 300)
             PinnedPip.hide()
         }
     }

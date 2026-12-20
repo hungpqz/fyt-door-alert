@@ -127,6 +127,8 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_SWITCH = "switch_order"
         private const val K_PANEL_APP = "panel_app"
         const val PANEL_NOW_PLAYING = "now_playing"
+        /** Khung giữa hiện bảng đồng hồ của DoorAlert (tốc độ, vòng tua, xăng…). */
+        const val PANEL_GAUGES = "gauges"
 
         @Volatile private var inst: LauncherPrefs? = null
         fun get(ctx: Context): LauncherPrefs = inst ?: synchronized(this) {

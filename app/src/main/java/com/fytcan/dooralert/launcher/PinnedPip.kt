@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.fytcan.core.PinnedStack
 import com.fytcan.dooralert.BuildConfig
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Bản đang chạy có danh tính hệ thống không (bản sys cài được trên firmware khóa AOSP công khai). */
 object SystemMode {
@@ -49,11 +50,11 @@ object PinnedPip {
      * firmware sẽ đưa app ra toàn màn hình thay vì vào ngăn) → chờ 1 s → bật sys.lsec.force_pip
      * → chờ 100 ms → mở app với extra force_pip.
      */
-    suspend fun show(ctx: Context, pkg: String, rect: Rect) {
+    suspend fun show(ctx: Context, pkg: String, rect: Rect, retry: Boolean = true) {
         if (!available) return
         try {
             val rectStr = "${rect.left} ${rect.top} ${rect.right} ${rect.bottom}"
-            val changed = getProp("sys.lsec.pip_rect") != rectStr || getProp("persist.launcher.packagename") != pkg
+            val changed = getProp("sys.lsec.pip_rect") != rectStr
             setProp("sys.lsec.pip_rect", rectStr)
             setProp("persist.syu.launcher.haspip", "true")
             setProp("persist.launcher.packagename", pkg)
@@ -61,7 +62,7 @@ object PinnedPip {
             val outside = tasks.any { PinnedStack.outsidePinned(it.first, it.second) }
             val running = tasks.isNotEmpty() || isRunning(ctx, pkg)
             if (PinnedStack.needsRestart(changed, outside, running)) {
-                Log.i(TAG, "PiP ghim: dừng $pkg trước (đổi khung/app: $changed, cửa sổ ngoài ngăn: $outside, $tasks)")
+                Log.i(TAG, "PiP ghim: dừng $pkg trước (đổi khung: $changed, cửa sổ ngoài ngăn: $outside, $tasks)")
                 forceStop(ctx, pkg)
                 delay(1_000)
             }
@@ -82,6 +83,18 @@ object PinnedPip {
                 else -> "App mở NGOÀI ngăn ghim (chế độ cửa sổ, màn: ${after.joinToString { "${it.first}/${it.second}" }})."
             }
             Log.i(TAG, "PiP ghim: $lastStatus")
+            // Firmware lỡ mở app ra toàn màn hình (thường sau khi ngăn bị ẩn): dừng app, mở lại vào ngăn
+            // một lần, rồi đưa màn chính lên trên.
+            if (retry && after.isNotEmpty() && after.none { PinnedStack.inPinned(it.first, it.second) } &&
+                after.any { PinnedStack.outsidePinned(it.first, it.second) }
+            ) {
+                Log.i(TAG, "PiP ghim: $pkg ra ngoài ngăn, mở lại")
+                forceStop(ctx, pkg)
+                Nav.showHome(ctx)
+                delay(1_000)
+                show(ctx, pkg, rect, retry = false)
+                if (after.isNotEmpty()) Nav.showHome(ctx)
+            }
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (t: Throwable) {
@@ -112,9 +125,23 @@ object PinnedPip {
             ?.any { p -> p.processName == pkg || p.pkgList?.contains(pkg) == true } == true
     }.getOrDefault(true)
 
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private var job: kotlinx.coroutines.Job? = null
+
+    /**
+     * Yêu cầu mở [pkg] vào ngăn ghim. Chạy trong phạm vi riêng (không gắn với màn Compose), để việc
+     * màn chính tạm bị che lúc app khởi động không hủy giữa chừng bước kiểm tra / mở lại.
+     */
+    fun request(ctx: Context, pkg: String, rect: Rect) {
+        if (!available) return
+        job?.cancel()
+        job = scope.launch { show(ctx.applicationContext, pkg, rect) }
+    }
+
     /** Ẩn ngăn ghim (cũng dọn cửa sổ YouTube Music do launcher gốc để lại). */
     fun hide() {
         if (!available) return
+        job?.cancel()
         runCatching {
             val am = ActivityManager::class.java.getMethod("getService").invoke(null)!!
             am.javaClass.getMethod("setPinnedStackVisible", Boolean::class.javaPrimitiveType).invoke(am, false)
