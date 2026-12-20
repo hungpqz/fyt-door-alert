@@ -179,6 +179,13 @@ private fun MusicAndTrip() {
         }) { Text("Lưu") }
         OutlinedButton(onClick = { TripMonitor.reset() }) { Text("Tính lại chuyến đi") }
     }
+    val tripSummary by prefs.tripSummary.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 6.dp)) {
+        Switch(checked = tripSummary, onCheckedChange = { prefs.setTripSummary(it) })
+        Text("Tắt máy: hiện bảng tổng kết chuyến đi 10 giây (lịch sử lưu ở trips.csv)")
+        OutlinedButton(onClick = { TripMonitor.demo(); LauncherBus.goto.value = "Home" }) { Text("Xem thử") }
+    }
 }
 
 private fun openHomeChooser(ctx: android.content.Context) {

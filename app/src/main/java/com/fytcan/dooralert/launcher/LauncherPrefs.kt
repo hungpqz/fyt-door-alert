@@ -84,6 +84,11 @@ class LauncherPrefs private constructor(ctx: Context) {
     val fuelVoice: StateFlow<Boolean> = _fuelVoice
     fun setFuelVoice(v: Boolean) { sp.edit().putBoolean(K_FUEL_VOICE, v).apply(); _fuelVoice.value = v }
 
+    /** Tắt máy thì hiện bảng tổng kết chuyến đi ~10 s trên màn chính. */
+    private val _tripSummary = MutableStateFlow(sp.getBoolean(K_TRIP_SUMMARY, true))
+    val tripSummary: StateFlow<Boolean> = _tripSummary
+    fun setTripSummary(v: Boolean) { sp.edit().putBoolean(K_TRIP_SUMMARY, v).apply(); _tripSummary.value = v }
+
     companion object {
         private const val K_DOCK = "dock"
         private const val K_GRID = "grid"
@@ -98,6 +103,7 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_NIGHT_AUTO = "night_auto_min"
         private const val K_NIGHT_BRIGHT = "night_brightness"
         private const val K_FUEL_VOICE = "fuel_voice"
+        private const val K_TRIP_SUMMARY = "trip_summary"
 
         @Volatile private var inst: LauncherPrefs? = null
         fun get(ctx: Context): LauncherPrefs = inst ?: synchronized(this) {

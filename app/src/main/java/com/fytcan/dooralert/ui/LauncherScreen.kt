@@ -105,6 +105,8 @@ import com.fytcan.dooralert.launcher.Music
 import com.fytcan.dooralert.launcher.NowPlaying
 import com.fytcan.dooralert.launcher.TripMonitor
 import com.fytcan.core.TripMeter
+import com.fytcan.core.FuelSource
+import com.fytcan.core.TripRecorder
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.fytcan.dooralert.debug.LiveBoard
@@ -289,6 +291,9 @@ private fun LauncherContent(go: (Screen) -> Unit) {
             lastTouch = System.currentTimeMillis()
             LauncherBus.night.value = false
         })
+        // Tắt máy: bảng tổng kết chuyến đi, tự đóng sau 10 s, chạm để đóng sớm.
+        val tripShown by TripMonitor.summary.collectAsState()
+        tripShown?.let { TripSummaryModal(it, onClose = { TripMonitor.summary.value = null }) }
     }
 }
 
@@ -630,6 +635,88 @@ private fun TripStat(value: String, unit: String, label: String, modifier: Modif
             if (unit.isNotEmpty()) Text(" $unit", color = LLo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
         }
         Text(label, color = LLo, fontSize = 12.sp)
+    }
+}
+
+// ───────────────────────── Tổng kết chuyến đi (khi tắt máy) ─────────────────────────
+
+private const val TRIP_MODAL_MS = 10_000L
+
+@Composable
+private fun TripSummaryModal(shown: TripMonitor.Shown, onClose: () -> Unit) {
+    val t = shown.trip
+    var left by remember(shown) { mutableLongStateOf(TRIP_MODAL_MS) }
+    LaunchedEffect(shown) {
+        val end = System.currentTimeMillis() + TRIP_MODAL_MS
+        while (true) {
+            left = (end - System.currentTimeMillis()).coerceAtLeast(0)
+            if (left == 0L) break
+            delay(100)
+        }
+        onClose()
+    }
+    BackHandler(onBack = onClose)
+    val hm = SimpleDateFormat("HH:mm", Locale.getDefault())
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(940.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(24.dp)).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (shown.previous) "CHUYẾN TRƯỚC" else "TỔNG KẾT CHUYẾN ĐI", color = LSky, fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                    Text("${hm.format(Date(t.startMs))} → ${hm.format(Date(t.endMs))}  ·  ${TripRecorder.duration(t.totalMs)}",
+                        color = LHi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("Chạm để đóng · ${(left + 999) / 1000}s", color = LLo, fontSize = 14.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                TripBig("%.1f".format(t.km), "km", "Quãng đường", LCyan, Modifier.weight(1f))
+                TripBig(t.fuelL?.let { "%.2f".format(it) } ?: "—", "lít", "Xăng tiêu thụ", Color(0xFFFBBF24), Modifier.weight(1f),
+                    sub = when (t.fuelSource) {
+                        FuelSource.MAF -> "đo theo lưu lượng khí (OBD)"
+                        FuelSource.LEVEL -> "theo mức xăng trong bình"
+                        FuelSource.ESTIMATE -> "ước tính theo L/100 km đã cài"
+                        FuelSource.NONE -> "không có dữ liệu"
+                    })
+                TripBig(t.avgMovingKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Tốc độ trung bình", LOk, Modifier.weight(1f),
+                    sub = t.avgTotalKmh?.let { "cả chuyến (tính lúc dừng): %.0f km/h".format(it) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                TripBig(TripRecorder.duration(t.movingMs), "", "Thời gian lăn bánh", LHi, Modifier.weight(1f), small = true)
+                TripBig(TripRecorder.duration(t.idleMs), "", "Nổ máy đứng yên", LHi, Modifier.weight(1f), small = true)
+                TripBig("%.0f".format(t.maxKmh), "km/h", "Tốc độ cao nhất", LHi, Modifier.weight(1f), small = true)
+                TripBig(t.litersPer100?.let { "%.1f".format(it) } ?: "—", "L/100km", "Mức tiêu hao", LHi, Modifier.weight(1f), small = true)
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(LTile)) {
+                Box(Modifier.fillMaxWidth(left.toFloat() / TRIP_MODAL_MS).height(6.dp).clip(RoundedCornerShape(3.dp)).background(LCyan))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripBig(
+    value: String, unit: String, label: String, tint: Color, modifier: Modifier,
+    sub: String? = null, small: Boolean = false,
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(LTile).border(1.dp, Color(0xFF2E3B4B), RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(label, color = LLo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, color = tint, fontSize = if (small) 26.sp else 44.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            if (unit.isNotEmpty()) Text(" $unit", color = LLo, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = if (small) 3.dp else 7.dp))
+        }
+        if (sub != null) Text(sub, color = LLo, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
