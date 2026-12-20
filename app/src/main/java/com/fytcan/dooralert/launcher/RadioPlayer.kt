@@ -47,29 +47,49 @@ object RadioPlayer {
             isActive = true
         }
         state(PlaybackState.STATE_BUFFERING)
+        attempt(app, st, 0, my)
+    }
+
+    /**
+     * Thử link thứ [i] của nhà đài; hết link thì link đã nhớ / Radio Browser (i == urls.size).
+     * Lỗi ở một link thì tự sang link sau, chỉ báo lỗi khi đã hết cách.
+     */
+    private fun attempt(app: Context, st: RadioStation, i: Int, my: Int) {
+        if (my != token) return
+        if (i < st.urls.size) { start(app, st.urls[i], my) { attempt(app, st, i + 1, my) }; return }
+        if (i > st.urls.size) { fail(app, "Không phát được ${st.name}. Thử lại sau."); return }
         Thread({
             val url = runCatching { resolve(app, st) }.onFailure { Log.w(TAG, "Radio: không tra được link ${st.name}", it) }.getOrNull()
             main.post {
                 if (my != token) return@post
                 if (url == null) { fail(app, "Không tìm được luồng phát của ${st.name}."); return@post }
-                start(app, url, my)
+                start(app, url, my) {
+                    prefs(app).edit().remove(st.id).apply()   // link đã nhớ chết: quên để lần sau tra lại
+                    attempt(app, st, i + 1, my)
+                }
             }
         }, "radio-resolve").start()
     }
 
     fun stop(ctx: Context) {
         token++
-        player?.let { runCatching { it.stop() }; it.release() }
-        player = null
-        focus?.let { ctx.applicationContext.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
-        focus = null
+        release(ctx)
         if (current != null) state(PlaybackState.STATE_STOPPED)
         session?.isActive = false
     }
 
+    private fun release(ctx: Context) {
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
+        focus?.let { ctx.applicationContext.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+        focus = null
+    }
+
     val playingName: String? get() = current?.takeIf { player?.isPlaying == true }?.name
 
-    private fun start(app: Context, url: String, my: Int) {
+    private fun start(app: Context, url: String, my: Int, next: () -> Unit) {
+        release(app)
+        Log.i(TAG, "Radio: thử $url")
         val am = app.getSystemService(AudioManager::class.java)
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -87,13 +107,12 @@ object RadioPlayer {
             mp.setDataSource(url)
             mp.setOnPreparedListener { if (my == token) { it.start(); state(PlaybackState.STATE_PLAYING) } }
             mp.setOnErrorListener { _, what, extra ->
-                if (my == token) fail(app, "Không phát được ${current?.name} (lỗi $what/$extra). Thử lại sau.")
-                // Link đã nhớ có thể chết: quên đi để lần sau tra lại.
-                current?.let { s -> if (s.url == null) prefs(app).edit().remove(s.id).apply() }
+                Log.w(TAG, "Radio: lỗi $what/$extra ở $url")
+                if (my == token) main.post(next)
                 true
             }
             mp.prepareAsync()
-        }.onFailure { fail(app, "Không mở được luồng phát: ${it.message}") }
+        }.onFailure { Log.w(TAG, "Radio: không mở được $url", it); if (my == token) main.post(next) }
     }
 
     private fun fail(app: Context, msg: String) {
@@ -119,9 +138,8 @@ object RadioPlayer {
 
     private fun prefs(app: Context) = app.getSharedPreferences("radio_urls", Context.MODE_PRIVATE)
 
-    /** Link chính thức → link đã nhớ → tra Radio Browser (kênh Việt Nam, nhiều lượt nghe nhất, còn sống). */
+    /** Link đã nhớ → tra Radio Browser (kênh Việt Nam, nhiều lượt nghe nhất, còn sống). */
     private fun resolve(app: Context, st: RadioStation): String? {
-        st.url?.let { return it }
         prefs(app).getString(st.id, null)?.let { return it }
         val q = URLEncoder.encode(st.search, "UTF-8")
         val c = URL("https://all.api.radio-browser.info/json/stations/search?name=$q&countrycode=VN&hidebroken=true&order=clickcount&reverse=true&limit=5")

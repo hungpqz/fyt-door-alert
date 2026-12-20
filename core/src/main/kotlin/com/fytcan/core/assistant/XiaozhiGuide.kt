@@ -9,7 +9,7 @@ object XiaozhiGuide {
 
     val GROUPS = listOf(
         Group("Nhạc", CarTools.PLAY_SONG, listOf("Mở bài Diễm xưa", "Phát nhạc Sơn Tùng", "Mở playlist nhạc Trịnh", "Bài gì đây?")),
-        Group("Radio", CarTools.RADIO, listOf("Mở VOV1", "Nghe VOV giao thông", "Mở VOH 99.9", "Mở đài Hà Nội")),
+        Group("Radio", CarTools.RADIO, listOf("Mở VOV1", "Nghe VOV giao thông", "Mở VOV Mekong", "Mở VOH 99.9")),
         Group("Tin tức", CarTools.NEWS, listOf("Đọc tin mới nhất", "Có tin gì hôm nay?", "Tin thể thao", "Tin kinh doanh")),
         Group("Điều khiển nhạc", CarTools.MEDIA, listOf("Dừng nhạc", "Phát tiếp", "Bài tiếp", "Bài trước")),
         Group("Âm lượng", CarTools.CHANGE_VOLUME, listOf("To lên", "Nhỏ lại", "Âm lượng 30 phần trăm", "Tắt tiếng / bật tiếng")),

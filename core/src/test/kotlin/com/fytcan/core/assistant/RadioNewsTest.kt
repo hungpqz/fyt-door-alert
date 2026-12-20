@@ -16,7 +16,10 @@ class RadioNewsTest {
         assertEquals("vovgt_hn", Radio.match("VOV giao thông Hà Nội")?.id)
         assertEquals("hanoi90", Radio.match("đài Hà Nội")?.id)
         assertNull(Radio.match("mở nhạc Trịnh"))
-        assertTrue(Radio.STATIONS.first().url!!.startsWith("https://"))
+        assertEquals("vov5", Radio.match("mở VOV5")?.id)
+        assertEquals("vovmekong", Radio.match("nghe Mekong FM")?.id)
+        assertEquals("https://stream.vovmedia.vn/vov-1", Radio.STATIONS.first().urls.first())
+        assertTrue(Radio.STATIONS.first().urls.last().endsWith("playlist.m3u8"))
     }
 
     @Test
