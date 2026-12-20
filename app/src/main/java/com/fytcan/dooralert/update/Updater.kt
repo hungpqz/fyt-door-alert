@@ -56,6 +56,14 @@ object Updater {
     fun currentCode(c: Context): Long = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
     fun currentName(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "?"
 
+    /** Bảng hỏi cập nhật trên màn chính: bản người dùng đã bấm "Để sau" (không hỏi lại bản đó). */
+    fun dismissed(c: Context): Long =
+        c.getSharedPreferences("update", Context.MODE_PRIVATE).getLong("dismissed", 0)
+
+    fun dismiss(c: Context, code: Long) {
+        c.getSharedPreferences("update", Context.MODE_PRIVATE).edit().putLong("dismissed", code).apply()
+    }
+
     /** Kiểm bản mới (gọi từ UI). */
     fun check(c: Context) = scope.launch { checkNow(c.applicationContext) }
 

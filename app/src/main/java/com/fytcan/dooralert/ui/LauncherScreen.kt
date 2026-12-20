@@ -185,7 +185,15 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         source.listen(keys)
         onDispose { source.stopListening(keys) }
     }
-    LaunchedEffect(Unit) { if (update is Updater.State.Idle) Updater.check(ctx) }
+    // Kiểm bản mới khi mở màn chính và mỗi giờ sau đó (có bản mới thì bung bảng hỏi, xem UpdatePrompt).
+    LaunchedEffect(Unit) {
+        while (true) {
+            val st = Updater.state.value
+            if (st !is Updater.State.Downloading && st !is Updater.State.WaitingUser) Updater.check(ctx)
+            delay(60 * 60_000L)
+        }
+    }
+    var dismissedUpdate by remember { mutableLongStateOf(Updater.dismissed(ctx)) }
     // Tốc độ GPS khi chưa có OBD: xin quyền vị trí một lần, nghe GPS khi màn chính đang mở.
     var gpsOk by remember { mutableStateOf(GpsSpeed.granted(ctx)) }
     val askGps = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { gpsOk = it }
@@ -265,6 +273,13 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
     }
 
+    val parked = (DoorAlertService.speed.collectAsState().value ?: 0.0) < 5.0
+    val updatePromptOpen = !night && parked && when (val u = update) {
+        is Updater.State.Available -> u.info.versionCode != dismissedUpdate
+        is Updater.State.Downloading, is Updater.State.WaitingUser -> dismissedUpdate != -1L
+        else -> false
+    }
+
     val d = data ?: Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 0)
     val fuelPct = fuel.pct ?: d.fuel?.value
     val gearAlert = !Settings.canDrawOverlays(ctx) || update is Updater.State.Available
@@ -294,7 +309,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                     GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
                 } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
-                        !LauncherBus.guide.collectAsState().value &&
+                        !LauncherBus.guide.collectAsState().value && !updatePromptOpen &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),
                         modifier = Modifier.weight(1f).fillMaxHeight())
@@ -316,6 +331,10 @@ private fun LauncherContent(go: (Screen) -> Unit) {
             lastTouch = System.currentTimeMillis()
             LauncherBus.night.value = false
         })
+        // Có bản mới: bảng hỏi cập nhật (chỉ khi xe đứng yên, không ở màn tối).
+        if (updatePromptOpen) UpdatePrompt(
+            onLater = { code -> Updater.dismiss(ctx, code); dismissedUpdate = code },
+        )
         // Giữ nút micro: bảng lệnh Xiaozhi (lớp phủ trong cửa sổ launcher).
         val guideOpen by LauncherBus.guide.collectAsState()
         if (guideOpen) XiaozhiGuideOverlay(onClose = { LauncherBus.guide.value = false })
@@ -783,6 +802,55 @@ private fun TripStat(value: String, unit: String, label: String, modifier: Modif
             if (unit.isNotEmpty()) Text(" $unit", color = LLo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 3.dp))
         }
         Text(label, color = LLo, fontSize = 12.sp)
+    }
+}
+
+/** Bảng hỏi cập nhật: "Cập nhật ngay" tải rồi mở trình cài của Android; "Để sau" không hỏi lại bản này. */
+@Composable
+private fun UpdatePrompt(onLater: (Long) -> Unit) {
+    val ctx = LocalContext.current
+    val st by Updater.state.collectAsState()
+    var info by remember { mutableStateOf((st as? Updater.State.Available)?.info) }
+    LaunchedEffect(st) { (st as? Updater.State.Available)?.let { info = it.info } }
+    val i = info ?: return
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(720.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(24.dp)).padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("CÓ BẢN MỚI", color = LSky, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            Text("${Updater.currentName(ctx)}  →  ${i.versionName}", color = LHi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            if (i.notes.isNotBlank()) Text(i.notes, color = LLo, fontSize = 15.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            when (val s = st) {
+                is Updater.State.Downloading -> {
+                    Text("Đang tải ${s.percent}%…", color = LHi, fontSize = 16.sp)
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(LTile)) {
+                        Box(Modifier.fillMaxWidth((s.percent / 100f).coerceIn(0f, 1f)).height(8.dp).background(LCyan))
+                    }
+                }
+                is Updater.State.WaitingUser -> Text("Bấm \"Cài đặt\" trong hộp thoại của Android để hoàn tất.", color = LHi, fontSize = 16.sp)
+                is Updater.State.Error -> Text(s.message, color = LBad, fontSize = 14.sp)
+                else -> {}
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+                val busy = st is Updater.State.Downloading || st is Updater.State.WaitingUser
+                Box(
+                    Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp)).background(if (busy) LTile else LCyan)
+                        .clickable(enabled = !busy) { Updater.install(ctx, i) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(if (busy) "Đang cập nhật…" else "Cập nhật ngay", color = if (busy) LLo else LBg, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                Box(
+                    Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp)).background(LTile).border(1.dp, LEdge, RoundedCornerShape(16.dp))
+                        .clickable { onLater(i.versionCode) },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Để sau", color = LHi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }
 
