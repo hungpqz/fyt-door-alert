@@ -87,6 +87,8 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
     private val mic = MicStreamer(
         onPacket = { pkt -> if (_state.value == AsstState.Listening) ws?.send(pkt.toByteString()) },
         onLevel = { _level.value = it },
+        gain = { prefs.micGain.value },
+        agc = { prefs.micAgc.value },
     )
 
     private val mcp = McpServer(

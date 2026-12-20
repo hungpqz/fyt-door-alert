@@ -48,6 +48,8 @@ import com.fytcan.core.assistant.SavedPlace
 import com.fytcan.core.assistant.XiaozhiOta
 import com.fytcan.dooralert.assistant.Assistant
 import com.fytcan.dooralert.assistant.AssistantPrefs
+import com.fytcan.dooralert.assistant.MicStreamer
+import androidx.compose.foundation.background
 import com.fytcan.dooralert.assistant.AssistantService
 import com.fytcan.dooralert.assistant.AsstState
 
@@ -115,6 +117,9 @@ fun AssistantScreen(go: (Screen) -> Unit) {
                 }
             }
         }
+
+        SectionTitle("Độ nhạy micro")
+        MicSensitivity()
 
         SectionTitle("Cách gọi trợ lý")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,4 +229,52 @@ private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (String, String) -> U
         confirmButton = {},
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Hủy") } },
     )
+}
+
+/** Thanh kéo độ nhạy micro + công tắc tự cân + nút thử (thanh mức sau khi tăng, 10 giây). */
+@Composable
+private fun MicSensitivity() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = AssistantPrefs.get(ctx)
+    val gain by prefs.micGain.collectAsState()
+    val agc by prefs.micAgc.collectAsState()
+    var level by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var testing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Text("Nói nhỏ mà Xiaozhi nghe không rõ thì kéo lên. Cao quá sẽ thu cả tiếng ồn máy, gió.")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("×%.1f".format(gain), Modifier.width(64.dp))
+        androidx.compose.material3.Slider(
+            value = gain, onValueChange = { prefs.setMicGain(it) },
+            valueRange = com.fytcan.core.assistant.MicGain.MIN..com.fytcan.core.assistant.MicGain.MAX,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Tự cân âm lượng + lọc ồn của máy (nếu có)", Modifier.weight(1f))
+        Switch(checked = agc, onCheckedChange = { prefs.setMicAgc(it) })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.OutlinedButton(enabled = !testing, onClick = { testing = true }) {
+            Text(if (testing) "Đang nghe… nói thử" else "Thử micro (10 giây)")
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+        androidx.compose.foundation.layout.Box(
+            Modifier.weight(1f).height(14.dp).background(androidx.compose.ui.graphics.Color(0xFFE0E0E0)),
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(14.dp)
+                    .background(if (level > 0.95f) androidx.compose.ui.graphics.Color(0xFFC62828) else androidx.compose.ui.graphics.Color(0xFF2E7D32)),
+            )
+        }
+    }
+    Text("Nói bình thường thanh nên lên khoảng nửa tới ba phần tư; đỏ là quá to.", fontSize = 12.sp)
+    androidx.compose.runtime.LaunchedEffect(testing) {
+        if (!testing) return@LaunchedEffect
+        val m = MicStreamer(onPacket = {}, onLevel = { level = it }, gain = { prefs.micGain.value }, agc = { prefs.micAgc.value })
+        if (m.start()) {
+            try { kotlinx.coroutines.delay(10_000) } finally { m.stop() }
+        }
+        level = 0f
+        testing = false
+    }
 }

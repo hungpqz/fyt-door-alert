@@ -17,7 +17,15 @@ import kotlin.math.abs
  * Thu mic 16 kHz mono, cắt khung 60 ms, mã hóa Opus rồi gọi [onPacket] (trên luồng riêng).
  * [onLevel] báo độ to 0..1 để vẽ.
  */
-class MicStreamer(private val onPacket: (ByteArray) -> Unit, private val onLevel: (Float) -> Unit = {}) {
+class MicStreamer(
+    private val onPacket: (ByteArray) -> Unit,
+    private val onLevel: (Float) -> Unit = {},
+    /** Hệ số tăng độ nhạy (Cài đặt trợ lý), đọc lại mỗi khung để đổi được ngay. */
+    private val gain: () -> Float = { 1f },
+    /** Bật bộ tự cân âm lượng + lọc ồn của Android (nếu máy có). */
+    private val agc: () -> Boolean = { false },
+) {
+    private var effects: List<android.media.audiofx.AudioEffect> = emptyList()
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -41,15 +49,16 @@ class MicStreamer(private val onPacket: (ByteArray) -> Unit, private val onLevel
                         off += n
                     }
                     if (!running) break
-                    var peak = 0
-                    for (s in frame) peak = maxOf(peak, abs(s.toInt()))
-                    onLevel(peak / 32768f)
+                    // Mức đo SAU khi tăng: đúng cái máy chủ nghe được.
+                    onLevel(com.fytcan.core.assistant.MicGain.apply(frame, gain()))
                     onPacket(enc.encode(frame))
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "mic lỗi", t)
             } finally {
                 runCatching { rec.stop() }
+                effects.forEach { runCatching { it.release() } }
+                effects = emptyList()
                 rec.release()
             }
         }, "xiaozhi-mic").also { it.start() }
@@ -69,7 +78,13 @@ class MicStreamer(private val onPacket: (ByteArray) -> Unit, private val onLevel
         // VOICE_RECOGNITION: ít xử lý nhất, hợp nhận giọng. Một số máy xe chỉ có MIC.
         for (src in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_COMMUNICATION)) {
             val r = runCatching { AudioRecord(src, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate)) }.getOrNull()
-            if (r != null && r.state == AudioRecord.STATE_INITIALIZED) return r
+            if (r != null && r.state == AudioRecord.STATE_INITIALIZED) {
+                if (agc()) effects = listOfNotNull(
+                    runCatching { android.media.audiofx.AutomaticGainControl.create(r.audioSessionId)?.apply { enabled = true } }.getOrNull(),
+                    runCatching { android.media.audiofx.NoiseSuppressor.create(r.audioSessionId)?.apply { enabled = true } }.getOrNull(),
+                ).also { Log.i(TAG, "mic: hiệu ứng ${it.map { e -> e.javaClass.simpleName }}") }
+                return r
+            }
             r?.release()
         }
         Log.e(TAG, "không mở được mic")

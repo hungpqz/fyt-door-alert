@@ -66,6 +66,19 @@ class AssistantPrefs private constructor(ctx: Context) {
     val floatingButton: StateFlow<Boolean> = _floating
     fun setFloating(v: Boolean) { sp.edit().putBoolean(K_FLOAT, v).apply(); _floating.value = v }
 
+    /** Độ nhạy micro (hệ số tăng phần mềm, core MicGain). */
+    private val _micGain = MutableStateFlow(sp.getFloat(K_MIC_GAIN, com.fytcan.core.assistant.MicGain.DEFAULT))
+    val micGain: StateFlow<Float> = _micGain
+    fun setMicGain(v: Float) {
+        val g = v.coerceIn(com.fytcan.core.assistant.MicGain.MIN, com.fytcan.core.assistant.MicGain.MAX)
+        sp.edit().putFloat(K_MIC_GAIN, g).apply(); _micGain.value = g
+    }
+
+    /** Bộ tự cân âm lượng + lọc ồn của Android cho micro. */
+    private val _micAgc = MutableStateFlow(sp.getBoolean(K_MIC_AGC, false))
+    val micAgc: StateFlow<Boolean> = _micAgc
+    fun setMicAgc(v: Boolean) { sp.edit().putBoolean(K_MIC_AGC, v).apply(); _micAgc.value = v }
+
     /** Sau khi trợ lý trả lời thì nghe tiếp (hội thoại liên tục) thay vì dừng. */
     var continueConversation: Boolean
         get() = sp.getBoolean(K_CONT, true)
@@ -87,6 +100,8 @@ class AssistantPrefs private constructor(ctx: Context) {
         private const val K_WS_TOKEN = "ws_token"
         private const val K_CUSTOM = "custom_commands"
         private const val K_FLOAT = "floating_button"
+        private const val K_MIC_GAIN = "mic_gain"
+        private const val K_MIC_AGC = "mic_agc"
         private const val K_CONT = "continue_conversation"
         private const val K_MUTE = "mute_others"
 
