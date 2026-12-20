@@ -29,8 +29,11 @@ jobs:
         run: ./gradlew assembleDebug -PciBuild=${{ github.run_number }} --console=plain
 
       - name: Upload artifact
+        # Hết hạn mức lưu artifact thì bỏ qua: bản phát hành bên dưới mới là đường cập nhật chính.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: DoorAlert-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
