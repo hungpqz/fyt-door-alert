@@ -1,8 +1,12 @@
 package com.fytcan.core
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import java.net.URI
 
 /**
@@ -11,9 +15,9 @@ import java.net.URI
  * không tải được thì dùng [DEFAULT]. Mỗi app trỏ tới version.json của nó (versionCode, versionName, notes, apk).
  */
 object AppStore {
-    @Serializable
     data class Entry(
-        @SerialName("package") val pkg: String,
+        /** Tên gói (khóa "package" trong apps.json). */
+        val pkg: String,
         val name: String,
         val summary: String = "",
         /** Địa chỉ version.json của app. */
@@ -23,10 +27,6 @@ object AppStore {
         val color: String = "#0E7490",
     )
 
-    @Serializable
-    data class Catalog(val apps: List<Entry> = emptyList())
-
-    @Serializable
     data class Version(
         val versionCode: Long,
         val versionName: String = "",
@@ -48,11 +48,29 @@ object AppStore {
 
     const val CATALOG_URL = "https://github.com/hungpqz/fyt-door-alert-releases/releases/download/latest/apps.json"
 
-    private val JSON = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
+    // Đọc JSON bằng JsonElement (module core không dùng plugin serialization).
+    private val JSON = Json { isLenient = true }
 
-    /** Đọc apps.json; lỗi hoặc rỗng → null. */
-    fun parseCatalog(body: String): List<Entry>? = runCatching { JSON.decodeFromString(Catalog.serializer(), body).apps }
-        .getOrNull()?.filter { it.pkg.isNotBlank() && it.version.startsWith("http") }?.takeIf { it.isNotEmpty() }
+    private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
+
+    /** Đọc apps.json ({"apps":[{"package","name","summary","version","icon","color"}]}); lỗi hoặc rỗng → null. */
+    fun parseCatalog(body: String): List<Entry>? = runCatching {
+        val apps = JSON.parseToJsonElement(body).jsonObject["apps"] as? JsonArray ?: return null
+        apps.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val pkg = o.str("package")?.trim().orEmpty()
+            val ver = o.str("version")?.trim().orEmpty()
+            if (pkg.isEmpty() || !ver.startsWith("http")) return@mapNotNull null
+            Entry(
+                pkg = pkg,
+                name = o.str("name")?.takeIf { it.isNotBlank() } ?: pkg,
+                summary = o.str("summary").orEmpty(),
+                version = ver,
+                icon = o.str("icon")?.takeIf { it.isNotBlank() } ?: "📦",
+                color = o.str("color")?.takeIf { it.isNotBlank() } ?: "#0E7490",
+            )
+        }
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     /** Gộp: danh sách tải về trước, thêm app có sẵn mà danh sách tải về chưa có. */
     fun merge(remote: List<Entry>?, builtIn: List<Entry> = DEFAULT): List<Entry> {
@@ -60,8 +78,15 @@ object AppStore {
         return r + builtIn.filter { b -> r.none { it.pkg == b.pkg } }
     }
 
-    fun parseVersion(body: String): Version? = runCatching { JSON.decodeFromString(Version.serializer(), body) }
-        .getOrNull()?.takeIf { it.versionCode > 0 && it.apk.isNotBlank() }
+    fun parseVersion(body: String): Version? = runCatching {
+        val o = JSON.parseToJsonElement(body).jsonObject
+        Version(
+            versionCode = (o["versionCode"] as? JsonPrimitive)?.longOrNull ?: 0,
+            versionName = o.str("versionName").orEmpty(),
+            notes = o.str("notes").orEmpty(),
+            apk = o.str("apk").orEmpty(),
+        )
+    }.getOrNull()?.takeIf { it.versionCode > 0 && it.apk.isNotBlank() }
 
     /** Địa chỉ APK: "apk" là tên file (cùng thư mục với version.json) hoặc địa chỉ đầy đủ. */
     fun apkUrl(versionUrl: String, apk: String): String =
