@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "package": "com.fytcan.radio",
+      "name": "Radio Việt",
+      "summary": "Nghe VOV, VOH, đài tỉnh và bản tin đọc thành tiếng; màn tối có đồng hồ, thời tiết, giá vàng.",
+      "version": "https://github.com/hungpqz/fyt-radio/releases/download/latest/version.json",
+      "icon": "📻",
+      "color": "#6D28D9"
+    }
+  ]
+}

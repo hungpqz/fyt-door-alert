@@ -75,6 +75,7 @@ jobs:
               -f content="$(base64 -w0 README.md)"
           fi
           gh release delete latest -R $R --yes --cleanup-tag || true
-          gh release create latest DoorAlert-debug.apk version.json DoorAlert-sys.apk version-sys.json -R $R \
+          cp appstore/apps.json apps.json
+          gh release create latest DoorAlert-debug.apk version.json DoorAlert-sys.apk version-sys.json apps.json -R $R \
             --title "DoorAlert $NAME" \
             --notes "$MSG"

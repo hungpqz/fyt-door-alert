@@ -266,6 +266,14 @@ class InstallResultReceiver : BroadcastReceiver() {
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
             confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
-        Updater.onInstallStatus(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        // Phiên cài từ Kho ứng dụng thì báo về kho, còn lại là tự cập nhật DoorAlert.
+        val storePkg = intent.getStringExtra(EXTRA_STORE_PKG)
+        if (storePkg != null) AppStoreManager.onInstallStatus(context, storePkg, status, msg)
+        else Updater.onInstallStatus(status, msg)
+    }
+
+    companion object {
+        const val EXTRA_STORE_PKG = "store_pkg"
     }
 }

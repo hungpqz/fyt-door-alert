@@ -48,6 +48,7 @@ enum class SettingsCat(val title: String, val sub: String, val icon: ImageVector
     NIGHT("Màn tối", "Tự tắt, độ sáng", LIcons.Moon),
     CAR("Xe & kết nối", "OBD2, Bluetooth, điều hòa", LIcons.Speed),
     SYSTEM("Hệ thống & cập nhật", "Quyền, cập nhật, bản hệ thống", LIcons.Gear),
+    STORE("Kho ứng dụng", "Cài app mới qua mạng, không cần USB", LIcons.Grid),
     TOOLS("Dò mã & chẩn đoán", "Log, debug CAN, chẩn đoán", LIcons.Search),
 }
 
@@ -151,6 +152,9 @@ private fun CatContent(cat: SettingsCat, go: (Screen) -> Unit) {
             SettingCard("Cập nhật") { UpdateCard() }
             SettingCard("Chạy cùng màn") { AutostartCard() }
             SettingCard(if (SystemMode.isSysBuild) "Bản hệ thống (đang dùng)" else "Bản hệ thống") { SystemEditionSettings() }
+        }
+        SettingsCat.STORE -> {
+            SettingCard("Kho ứng dụng") { AppStoreSection() }
         }
         SettingsCat.TOOLS -> {
             SettingCard("Dò mã, debug, chẩn đoán") { ToolsSection(go) }

@@ -29,6 +29,8 @@
     <queries>
         <package android:name="com.syu.ms" />
         <package android:name="com.syu.canbus" />
+        <!-- Kho ứng dụng: đọc bản đang cài của các app trong danh sách -->
+        <package android:name="com.fytcan.radio" />
         <!-- Trợ lý Xiaozhi: mở nhạc, bản đồ, YouTube -->
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.google.android.youtube" />
