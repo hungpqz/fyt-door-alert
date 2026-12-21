@@ -25,6 +25,8 @@ object ObdPids {
     val INTAKE_TEMP = ObdPid(0x0F, "Nhiệt khí nạp", "°C", 1) { it[0] - 40.0 }
     val MAP = ObdPid(0x0B, "Áp suất cổ hút", "kPa", 1) { it[0].toDouble() }
     val MAF = ObdPid(0x10, "Lưu lượng khí", "g/s", 2, 1) { (it[0] * 256 + it[1]) / 100.0 }
+    /** Lưu lượng xăng (L/h): ít xe đời cũ hỗ trợ; có thì dùng để học mức tiêu hao. */
+    val FUEL_RATE = ObdPid(0x5E, "Lưu lượng xăng", "L/h", 2, 1) { (it[0] * 256 + it[1]) / 20.0 }
     val FUEL_LEVEL = ObdPid(0x2F, "Nhiên liệu", "%", 1) { it[0] * 100.0 / 255 }
     val MODULE_VOLT = ObdPid(0x42, "Điện áp ECU", "V", 2, 1) { (it[0] * 256 + it[1]) / 1000.0 }
     val AMBIENT = ObdPid(0x46, "Nhiệt độ ngoài", "°C", 1) { it[0] - 40.0 }
@@ -36,10 +38,10 @@ object ObdPids {
 
     /** Thứ tự đọc: thông số đổi nhanh trước. */
     val ALL = listOf(SPEED, RPM, COOLANT, LOAD, THROTTLE, MODULE_VOLT, FUEL_LEVEL, INTAKE_TEMP,
-        MAP, MAF, AMBIENT, OIL_TEMP, TIMING, STFT1, LTFT1, RUNTIME)
+        MAP, MAF, FUEL_RATE, AMBIENT, OIL_TEMP, TIMING, STFT1, LTFT1, RUNTIME)
 
     /** Đọc nhanh mỗi vòng; còn lại đọc thưa hơn (đổi chậm). */
-    val FAST = setOf(0x0D, 0x0C, 0x04, 0x11)
+    val FAST = setOf(0x0D, 0x0C, 0x04, 0x11, 0x10, 0x5E)   // MAF, lưu lượng xăng: học mức tiêu hao
 
     fun byPid(pid: Int) = ALL.firstOrNull { it.pid == pid }
 }

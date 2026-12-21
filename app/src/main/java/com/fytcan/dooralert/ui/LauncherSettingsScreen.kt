@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fytcan.core.Dock
 import com.fytcan.core.DockSlot
 import com.fytcan.core.QuickPreset
@@ -188,6 +189,7 @@ internal fun MusicAndTrip() {
         }) { Text("Lưu") }
         OutlinedButton(onClick = { TripMonitor.reset() }) { Text("Tính lại chuyến đi") }
     }
+    FuelLearnSection()
     val tripSummary by prefs.tripSummary.collectAsState()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.padding(top = 6.dp)) {
@@ -206,4 +208,37 @@ private fun openHomeChooser(ctx: android.content.Context) {
         if (runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
     }
     Toast.makeText(ctx, "Máy không có trang chọn. Dùng Factory → Home Launcher Selection (8086).", Toast.LENGTH_LONG).show()
+}
+
+
+/** Mức tiêu hao tự học từ OBD: trạng thái, khớp đồng hồ xe, học lại. */
+@Composable
+private fun FuelLearnSection() {
+    val ctx = LocalContext.current
+    val st by com.fytcan.dooralert.launcher.FuelLearn.state.collectAsState()
+    var dash by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf<String?>(null) }
+    Text("Mức tiêu hao tự học (OBD)", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+    Text(
+        when {
+            st.learned != null -> "Đã học %.1f L/100 km từ %.0f km gần nhất (%s)%s. \"Còn đi được\" đang dùng số này.".format(
+                st.learned!! * st.calibration, st.km, st.source ?: "OBD",
+                if (st.calibration != 1.0) ", đã chỉnh ×%.2f theo đồng hồ xe".format(st.calibration) else "")
+            st.km > 0 -> "Đang học: %.0f/50 km (%s). Chưa đủ thì dùng số Lít/100 km ở trên.".format(st.km, st.source ?: "OBD")
+            else -> "Chưa có dữ liệu: cần OBD (ELM327) đọc được lưu lượng khí MAF hoặc lưu lượng xăng, và chạy xe. Học khoảng 300 km gần nhất."
+        },
+        fontSize = 13.sp,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(dash, { dash = it }, singleLine = true, label = { Text("Số trên đồng hồ xe (L/100 km)") },
+            modifier = Modifier.width(260.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        Button(enabled = st.learned != null, onClick = {
+            val v = dash.replace(',', '.').toDoubleOrNull()
+            msg = if (v != null && com.fytcan.dooralert.launcher.FuelLearn.calibrate(ctx, v)) "Đã khớp với đồng hồ xe."
+            else "Số không hợp lý (cần 2–30 và lệch không quá 2 lần số đã học)."
+        }) { Text("Khớp") }
+        OutlinedButton(onClick = { com.fytcan.dooralert.launcher.FuelLearn.resetCalibration(ctx); msg = "Đã bỏ hiệu chỉnh." }) { Text("Bỏ hiệu chỉnh") }
+        OutlinedButton(onClick = { com.fytcan.dooralert.launcher.FuelLearn.reset(ctx); msg = "Đã xóa, học lại từ đầu." }) { Text("Học lại") }
+    }
+    msg?.let { Text(it, fontSize = 13.sp) }
 }

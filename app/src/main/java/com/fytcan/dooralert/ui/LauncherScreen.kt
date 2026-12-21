@@ -96,6 +96,7 @@ import com.fytcan.dooralert.launcher.AppEntry
 import com.fytcan.dooralert.launcher.Apps
 import com.fytcan.dooralert.launcher.FiestaTop
 import com.fytcan.dooralert.launcher.FuelMonitor
+import com.fytcan.dooralert.launcher.FuelLearn
 import com.fytcan.dooralert.launcher.GpsSpeed
 import com.fytcan.dooralert.launcher.LIcons
 import com.fytcan.dooralert.launcher.LauncherBus
@@ -754,7 +755,9 @@ private fun SidePanel(fuelPct: Double?, onAskPlace: (SavedPlace) -> Unit, modifi
         ) {
             Text("CHUYẾN ĐI", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             Spacer(Modifier.height(10.dp))
-            val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), prefs.litersPer100.toDouble()) }
+            val learn by FuelLearn.state.collectAsState()
+            val l100 = remember(learn) { FuelLearn.effective(ctx) }
+            val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), l100) }
             Row {
                 TripStat("%.1f".format(trip.km), "km", "Quãng đường", Modifier.weight(1f))
                 val m = trip.drivingMs / 60_000
@@ -763,7 +766,8 @@ private fun SidePanel(fuelPct: Double?, onAskPlace: (SavedPlace) -> Unit, modifi
             Spacer(Modifier.height(10.dp))
             Row {
                 TripStat(trip.avgKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Trung bình", Modifier.weight(1f))
-                TripStat(range?.let { "~%.0f".format(it) } ?: "—", "km", "Còn đi được", Modifier.weight(1f))
+                TripStat(range?.let { "~%.0f".format(it) } ?: "—", "km",
+                    if (learn.learned != null) "Còn đi được · %.1f L/100".format(l100) else "Còn đi được", Modifier.weight(1f))
             }
         }
     }

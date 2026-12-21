@@ -58,6 +58,11 @@ object TripMonitor {
         val maf = vals[ObdPids.MAF.pid]?.takeIf { now - it.timeMs < 10_000 }?.value
         val fuel = FuelMonitor.state.value.pct
 
+        // Học mức tiêu hao thật (chỉ khi số OBD còn mới, ≤ 3 s).
+        val mafNow = vals[ObdPids.MAF.pid]?.takeIf { now - it.timeMs < 3_000 }?.value
+        val rateNow = vals[ObdPids.FUEL_RATE.pid]?.takeIf { now - it.timeMs < 3_000 }?.value
+        if (engineOn != false) FuelLearn.tick(ctx, now, speed, rateNow, mafNow)
+
         r.tick(engineOn, speed, maf, fuel, now)?.let { finished(ctx, it, previous = false) }
 
         r.live?.let { l ->
@@ -68,7 +73,7 @@ object TripMonitor {
 
     private fun init(ctx: Context, now: Long): TripRecorder {
         val prefs = LauncherPrefs.get(ctx)
-        val r = TripRecorder(tankL = { prefs.tankLiters.toDouble() }, litersPer100 = { prefs.litersPer100.toDouble() })
+        val r = TripRecorder(tankL = { prefs.tankLiters.toDouble() }, litersPer100 = { FuelLearn.effective(ctx) })
         recorder = r
         val saved = TripRecorder.decode(sp(ctx).getString(K_LIVE, null))
         r.restore(saved, now)?.let { finished(ctx, it, previous = true) }
