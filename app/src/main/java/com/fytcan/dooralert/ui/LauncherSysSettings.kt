@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fytcan.core.SwitchTarget
 import com.fytcan.dooralert.launcher.LauncherPrefs
 import com.fytcan.dooralert.launcher.PinnedPip
@@ -62,6 +63,10 @@ fun PanelSettings() {
             OutlinedButton(onClick = { PinnedPip.hide() }) { Text("Ẩn cửa sổ ghim ngay") }
         }
         PinnedPip.lastStatus?.let { Text("Lần mở gần nhất: $it") }
+        if (PinnedPip.history.isNotEmpty()) {
+            Text("Nhật ký mở khung (mới nhất trên cùng):", modifier = Modifier.padding(top = 6.dp))
+            PinnedPip.history.forEach { Text(it, fontSize = 12.sp) }
+        }
         PinnedPip.lastError?.let { Text("Lỗi gần nhất: $it", color = Color(0xFFB00020)) }
     }
 }

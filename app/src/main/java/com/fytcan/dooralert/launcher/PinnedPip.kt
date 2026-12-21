@@ -52,6 +52,7 @@ object PinnedPip {
      */
     suspend fun show(ctx: Context, pkg: String, rect: Rect, retry: Boolean = true) {
         if (!available) return
+        val t0 = android.os.SystemClock.uptimeMillis()
         try {
             val rectStr = "${rect.left} ${rect.top} ${rect.right} ${rect.bottom}"
             val changed = getProp("sys.lsec.pip_rect") != rectStr
@@ -59,42 +60,72 @@ object PinnedPip {
             setProp("persist.syu.launcher.haspip", "true")
             setProp("persist.launcher.packagename", pkg)
             val tasks = tasksOf(ctx, pkg)
-            val outside = tasks.any { PinnedStack.outsidePinned(it.first, it.second) }
+            val outside = tasks.any { PinnedStack.outsidePinned(it.mode, it.display) }
             val running = tasks.isNotEmpty() || isRunning(ctx, pkg)
+            var how = "mở"
+            var resume = false
             if (PinnedStack.needsRestart(changed, outside, running)) {
-                Log.i(TAG, "PiP ghim: dừng $pkg trước (đổi khung: $changed, cửa sổ ngoài ngăn: $outside, $tasks)")
-                forceStop(ctx, pkg)
-                delay(1_000)
+                // App bị firmware đẩy ra khỏi ngăn (vd. vừa xoay sang Maps): thử đưa thẳng cửa sổ vào ngăn,
+                // không dừng app, để nhạc / dẫn đường không bị ngắt.
+                val moved = !changed && moveWorks != false && tasks.isNotEmpty() &&
+                    tasks.filter { PinnedStack.outsidePinned(it.mode, it.display) }.all { moveIntoPinned(it.id) }
+                if (moved) {
+                    how = "đưa cửa sổ vào ngăn (không dừng app)"
+                } else {
+                    resume = isPlaying(ctx, pkg)
+                    how = "dừng rồi mở lại" + if (resume) " (nhớ đang phát)" else ""
+                    Log.i(TAG, "PiP ghim: dừng $pkg trước (đổi khung: $changed, cửa sổ ngoài ngăn: $outside, $tasks)")
+                    forceStop(ctx, pkg)
+                    delay(1_000)
+                }
             }
             setProp("sys.lsec.force_pip", "true")
-            delay(100)
+            delay(300)
             val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: error("Chưa cài $pkg")
             i.putExtra("force_pip", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             lastShowUptime = android.os.SystemClock.uptimeMillis()
             ctx.startActivity(i)
             shownPackage = pkg
             lastError = null
-            Log.i(TAG, "PiP ghim: mở $pkg tại $rect")
-            delay(2_500)
-            val after = tasksOf(ctx, pkg)
-            lastStatus = when {
-                after.any { PinnedStack.inPinned(it.first, it.second) } -> "Đã vào ngăn ghim."
-                after.isEmpty() -> "Không thấy cửa sổ của app sau khi mở."
-                else -> "App mở NGOÀI ngăn ghim (chế độ cửa sổ, màn: ${after.joinToString { "${it.first}/${it.second}" }})."
+            Log.i(TAG, "PiP ghim: mở $pkg tại $rect ($how)")
+            // Kiểm mỗi 0,2 s: thấy app lọt ra toàn màn hình thì kéo màn chính lên che ngay.
+            var covered = false
+            var inside = false
+            var after = emptyList<TaskRef>()
+            var waited = 0L
+            while (waited < 3_000) {
+                delay(200); waited += 200
+                after = tasksOf(ctx, pkg)
+                if (after.any { PinnedStack.inPinned(it.mode, it.display) } &&
+                    after.none { PinnedStack.outsidePinned(it.mode, it.display) }
+                ) { inside = true; break }
+                if (!covered && after.any { PinnedStack.outsidePinned(it.mode, it.display) }) {
+                    covered = true
+                    Nav.showHome(ctx)
+                }
+                // Lọt ra mà sau 1,2 s vẫn chưa vào ngăn: thôi chờ, xử lý tiếp bên dưới.
+                if (covered && waited >= 1_200) break
             }
+            if (how.startsWith("đưa")) moveWorks = inside
+            val ms = android.os.SystemClock.uptimeMillis() - t0
+            lastStatus = when {
+                inside -> "Đã vào ngăn ghim" + if (covered) " (có lọt ra toàn màn hình một lúc)." else "."
+                after.isEmpty() -> "Không thấy cửa sổ của app sau khi mở."
+                else -> "App mở NGOÀI ngăn ghim (chế độ cửa sổ, màn: ${after.joinToString { "${it.mode}/${it.display}" }})."
+            }
+            record(pkg, "$how → $lastStatus ${ms} ms")
             Log.i(TAG, "PiP ghim: $lastStatus")
-            // Firmware lỡ mở app ra toàn màn hình (thường sau khi ngăn bị ẩn): dừng app, mở lại vào ngăn
-            // một lần, rồi đưa màn chính lên trên.
-            if (retry && after.isNotEmpty() && after.none { PinnedStack.inPinned(it.first, it.second) } &&
-                after.any { PinnedStack.outsidePinned(it.first, it.second) }
-            ) {
+            if (!inside && retry && after.isNotEmpty() && after.any { PinnedStack.outsidePinned(it.mode, it.display) }) {
+                // Firmware lỡ mở app ra toàn màn hình: dừng app, mở lại vào ngăn một lần.
                 Log.i(TAG, "PiP ghim: $pkg ra ngoài ngăn, mở lại")
+                resume = resume || isPlaying(ctx, pkg)
                 forceStop(ctx, pkg)
                 Nav.showHome(ctx)
                 delay(1_000)
                 show(ctx, pkg, rect, retry = false)
-                if (after.isNotEmpty()) Nav.showHome(ctx)
+                Nav.showHome(ctx)
             }
+            if (resume) resumePlayback(ctx, pkg)
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (t: Throwable) {
@@ -102,13 +133,54 @@ object PinnedPip {
         }
     }
 
+    /** null = chưa thử; false = firmware không nhận cách đưa cửa sổ vào ngăn (không thử lại tới lần khởi động sau). */
+    @Volatile private var moveWorks: Boolean? = null
+
+    /** Đưa task [taskId] vào ngăn ghim của FYT (chế độ cửa sổ 6) mà không dừng app. Cần quyền quản lý cửa sổ. */
+    private fun moveIntoPinned(taskId: Int): Boolean = taskId >= 0 && runCatching {
+        val atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)!!
+        atm.javaClass.getMethod("setTaskWindowingMode", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType).invoke(atm, taskId, PinnedStack.MODE_FYT_PINNED, true) as Boolean
+    }.onFailure { Log.w(TAG, "PiP ghim: không đưa được task $taskId vào ngăn", it); moveWorks = false }.getOrDefault(false)
+
+    private fun isPlaying(ctx: Context, pkg: String): Boolean =
+        NowPlaying.controllerOf(ctx, pkg)?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+
+    /** App vừa bị dừng khi đang phát: chờ nó tạo lại phiên phát nhạc (tối đa 10 s) rồi bấm Phát. */
+    private suspend fun resumePlayback(ctx: Context, pkg: String) {
+        var waited = 0L
+        while (waited < 10_000) {
+            val c = NowPlaying.controllerOf(ctx, pkg)
+            if (c != null) {
+                if (c.playbackState?.state != android.media.session.PlaybackState.STATE_PLAYING) {
+                    c.transportControls.play()
+                    record(pkg, "tự phát lại sau ${waited} ms")
+                }
+                return
+            }
+            delay(500); waited += 500
+        }
+        record(pkg, "không thấy phiên phát nhạc để phát lại")
+    }
+
+    /** Nhật ký 10 lần mở gần nhất (Cài đặt → Khung giữa) để chẩn đoán. */
+    val history = androidx.compose.runtime.mutableStateListOf<String>()
+    private fun record(pkg: String, msg: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        val name = when (pkg) { YT_MUSIC -> "YT Music"; MAPS -> "Maps"; else -> pkg }
+        history.add(0, "$t $name: $msg")
+        while (history.size > 10) history.removeAt(history.size - 1)
+    }
+
+    private data class TaskRef(val id: Int, val mode: Int, val display: Int)
+
     /** (chế độ cửa sổ, màn hình) của từng task của [pkg]; -1 = không đọc được. */
     @Suppress("DEPRECATION")
-    private fun tasksOf(ctx: Context, pkg: String): List<Pair<Int, Int>> = runCatching {
+    private fun tasksOf(ctx: Context, pkg: String): List<TaskRef> = runCatching {
         val am = ctx.getSystemService(ActivityManager::class.java)
         am.getRunningTasks(100).filter {
             it.baseActivity?.packageName == pkg || it.topActivity?.packageName == pkg
-        }.map { windowingMode(it) to displayId(it) }
+        }.map { TaskRef(taskId(it), windowingMode(it), displayId(it)) }
     }.getOrDefault(emptyList())
 
     private fun windowingMode(t: ActivityManager.RunningTaskInfo): Int = runCatching {
@@ -116,6 +188,10 @@ object PinnedPip {
         val wc = cfg.javaClass.getField("windowConfiguration").get(cfg)!!
         wc.javaClass.getMethod("getWindowingMode").invoke(wc) as Int
     }.getOrDefault(-1)
+
+    @Suppress("DEPRECATION")
+    private fun taskId(t: ActivityManager.RunningTaskInfo): Int =
+        runCatching { android.app.TaskInfo::class.java.getField("taskId").getInt(t) }.getOrDefault(t.id)
 
     private fun displayId(t: ActivityManager.RunningTaskInfo): Int =
         runCatching { android.app.TaskInfo::class.java.getField("displayId").getInt(t) }.getOrDefault(-1)

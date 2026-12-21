@@ -35,6 +35,7 @@ object RadioPlayer {
     private var focus: AudioFocusRequest? = null
     private var current: RadioStation? = null
     @Volatile private var token = 0
+    private var pausedByFocus = false
 
     /** Kênh gần nhất + trạng thái (PlaybackState.STATE_*) cho khung Radio. */
     data class Status(val station: RadioStation?, val state: Int)
@@ -86,6 +87,7 @@ object RadioPlayer {
     }
 
     private fun release(ctx: Context) {
+        pausedByFocus = false
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
         focus?.let { ctx.applicationContext.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
@@ -102,8 +104,21 @@ object RadioPlayer {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener({ change ->
-                // App khác (YouTube Music…) phát: dừng radio. Mất tạm (chỉ đường đọc) thì để hệ thống hạ âm.
-                if (change == AudioManager.AUDIOFOCUS_LOSS) stop(app)
+                // App khác (YouTube Music…) phát: dừng radio. Xiaozhi nghe lệnh (mất tạm): tạm dừng, xong thì phát tiếp.
+                // Chỉ đường đọc (được phép hạ âm): nhỏ lại.
+                val p = player
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS -> stop(app)
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (p?.isPlaying == true) {
+                        p.pause(); pausedByFocus = true; state(PlaybackState.STATE_PAUSED)
+                    }
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> p?.setVolume(0.2f, 0.2f)
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        p?.setVolume(1f, 1f)
+                        if (pausedByFocus && p != null) { p.start(); state(PlaybackState.STATE_PLAYING) }
+                        pausedByFocus = false
+                    }
+                }
             }, main).build()
         am.requestAudioFocus(req)
         focus = req

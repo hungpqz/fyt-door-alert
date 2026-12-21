@@ -144,10 +144,11 @@ fun AssistantScreen(go: (Screen) -> Unit) {
             Switch(checked = cont, onCheckedChange = { cont = it; prefs.continueConversation = it })
         }
 
-        var mute by remember { mutableStateOf(prefs.muteOthers) }
+        // Mặc định app khác TẠM DỪNG khi bấm Xiaozhi (phát lại khi xong); công tắc này chỉ để giảm nhỏ.
+        var duckOnly by remember { mutableStateOf(!prefs.muteOthers) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tắt tiếng app khác khi đang nói chuyện (tắt = chỉ giảm nhỏ)", Modifier.weight(1f))
-            Switch(checked = mute, onCheckedChange = { mute = it; prefs.muteOthers = it })
+            Text("Chỉ giảm nhỏ app khác thay vì tạm dừng (mặc định: tạm dừng, phát lại khi Xiaozhi xong)", Modifier.weight(1f))
+            Switch(checked = duckOnly, onCheckedChange = { duckOnly = it; prefs.muteOthers = !it })
         }
 
         SectionTitle("Địa chỉ đã lưu")

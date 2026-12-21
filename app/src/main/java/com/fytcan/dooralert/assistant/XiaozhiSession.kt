@@ -3,10 +3,13 @@ package com.fytcan.dooralert.assistant
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.util.Log
 import com.fytcan.core.assistant.CarCommand
+import com.fytcan.core.assistant.Chime
 import com.fytcan.core.assistant.McpServer
 import com.fytcan.core.assistant.ToolResult
 import com.fytcan.core.assistant.Xiaozhi
@@ -119,7 +122,8 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
         closing = false
         startJob = scope.launch {
             _state.value = AsstState.Connecting
-            requestFocus()   // tắt tiếng app khác ngay khi bấm, trả lại khi xong (stop)
+            requestFocus()   // dừng / tắt tiếng app khác ngay khi bấm, trả lại khi xong (stop)
+            val focusAt = System.currentTimeMillis()
             val cfg = ensureConfig() ?: return@launch
             if (!open(cfg)) {
                 // Token có thể đã hết hạn: hỏi lại OTA một lần.
@@ -127,7 +131,11 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
                 val again = ensureConfig() ?: return@launch
                 if (!open(again)) { fail("Không kết nối được máy chủ Xiaozhi"); return@launch }
             }
-            beginListening()
+            // Cho app khác kịp im hẳn, rồi phát âm báo sẵn sàng; phát xong mới mở micro.
+            val wait = FOCUS_SETTLE_MS - (System.currentTimeMillis() - focusAt)
+            if (wait > 0) delay(wait)
+            playChime(Chime.ready())
+            beginListening(beep = false)
         }
     }
 
@@ -300,12 +308,12 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
         return r
     }
 
-    private fun beginListening() {
+    private fun beginListening(beep: Boolean = true) {
         if (ws == null) return
         heardThisTurn = false
         send(Xiaozhi.listenStart(sessionId, "auto"))
         _state.value = AsstState.Listening
-        beep(ToneGenerator.TONE_PROP_BEEP)
+        if (beep) beep(ToneGenerator.TONE_PROP_BEEP)
         if (!mic.isRunning && !mic.start()) { fail("Không mở được micro (đã cấp quyền Micro chưa?)"); return }
         silenceJob?.cancel()
         silenceJob = scope.launch {
@@ -326,6 +334,7 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
 
     private fun fail(msg: String) {
         Log.w(TAG, msg)
+        scope.launch { playChime(Chime.error()) }
         stop()
         _state.value = AsstState.Error(msg)
     }
@@ -341,9 +350,33 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
             .onSuccess { tg -> scope.launch { delay(300); tg.release() } }
     }
 
+    /** Phát âm báo (PCM của [Chime]) trên luồng Nhạc như giọng đọc; trả về khi đã phát xong. */
+    private suspend fun playChime(pcm: ShortArray) {
+        val track = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(Chime.RATE)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        }.getOrNull() ?: return
+        try {
+            track.write(pcm, 0, pcm.size)
+            track.play()
+            delay(Chime.durationMs(pcm) + 80)
+        } finally {
+            runCatching { track.stop() }
+            track.release()
+        }
+    }
+
     private fun requestFocus() {
         // Giống Kiki: các app khác tạm dừng/tắt tiếng khi đang nghe và trả lời (hoặc chỉ nhỏ lại nếu người dùng chọn).
-        val gain = if (prefs.muteOthers) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        // Mặc định: app khác TẠM DỪNG (độc quyền âm thanh) cho tới khi Xiaozhi xong; tùy chọn "chỉ giảm nhỏ".
+        val gain = if (prefs.muteOthers) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+        else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
         val req = AudioFocusRequest.Builder(gain)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -367,6 +400,8 @@ class XiaozhiSession(private val ctx: Context, private val scope: CoroutineScope
         private const val TAG = "Assistant"
         private val JSON = "application/json".toMediaType()
         private const val SILENCE_MS = 8_000L
+        /** Từ lúc giành âm thanh tới lúc phát âm báo: đủ để nhạc của app khác dừng hẳn. */
+        private const val FOCUS_SETTLE_MS = 350L
         private const val ACTIVATION_WAIT_MS = 5 * 60_000L
         private const val OTA_REFRESH_MS = 6 * 3600_000L
         @Volatile private var lastOta = 0L
