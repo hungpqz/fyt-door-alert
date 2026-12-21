@@ -51,8 +51,11 @@ fun AppStoreSection() {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
-    Text("Tải và cài app cho màn này qua mạng, không cần USB. Android sẽ hỏi xác nhận một lần cho mỗi lần cài.",
-        color = Color(0xFF475467), fontSize = 14.sp)
+    Text(
+        if (AppStoreManager.silent(ctx)) "Tải và cài app cho màn này qua mạng, không cần USB. Bản hệ thống cài thẳng, không hỏi xác nhận."
+        else "Tải và cài app cho màn này qua mạng, không cần USB. Android sẽ hỏi xác nhận một lần cho mỗi lần cài.",
+        color = Color(0xFF475467), fontSize = 14.sp,
+    )
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         OutlinedButton(onClick = { AppStoreManager.refresh(ctx) }, enabled = !st.loading) { Text("Làm mới danh sách") }
         if (st.loading) {
@@ -100,7 +103,8 @@ private fun AppRow(r: AppStoreManager.Row) {
                 LinearProgressIndicator(progress = { p.percent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
             AppStoreManager.Phase.WaitingUser ->
-                Text("Bấm \"Cài đặt\" trên bảng của Android để hoàn tất.", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(if (AppStoreManager.silent(ctx)) "Đang cài…" else "Bấm \"Cài đặt\" trên bảng của Android để hoàn tất.",
+                    fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             is AppStoreManager.Phase.Error -> Text(p.message, color = Color(0xFFB42318), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             AppStoreManager.Phase.Idle -> {}
         }

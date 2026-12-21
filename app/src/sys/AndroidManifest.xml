@@ -14,4 +14,6 @@
     <!-- Bật/tắt Wi-Fi và phát Wi-Fi (nút cạnh micro, lệnh Xiaozhi, phím xe). Người dùng yêu cầu 2026-12-20. -->
     <uses-permission android:name="android.permission.TETHER_PRIVILEGED" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.NETWORK_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Kho ứng dụng (người dùng duyệt 2026-12-21): cài app trong danh sách không cần bấm xác nhận. -->
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:ignore="ProtectedPermissions" />
 </manifest>

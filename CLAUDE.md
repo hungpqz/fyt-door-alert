@@ -36,7 +36,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   persist.launcher.packagename, setPinnedStackVisible, forceStopPackage app trong ngăn ghim) và tắt/bật bản thường
   (update/SettingsTransfer). Mọi luật CAN/OBD ở trên giữ nguyên cho cả hai bản. Bản normal giữ nguyên như cũ.
   Thêm (người dùng yêu cầu 2026-12-20): bật/tắt Wi-Fi và phát Wi-Fi (launcher/NetControl: setWifiEnabled,
-  IConnectivityManager.startTethering/stopTethering). Bản thường mở trang cài đặt tương ứng. Quyền khác: hỏi trước.
+  IConnectivityManager.startTethering/stopTethering). Bản thường mở trang cài đặt tương ứng.
+  Thêm (người dùng duyệt 2026-12-21): INSTALL_PACKAGES cho Kho ứng dụng (update/AppStoreManager): cài app trong
+  danh sách apps.json không cần bấm xác nhận; chỉ cài APK tải từ danh sách, kiểm đúng tên gói. Quyền khác: hỏi trước.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
 

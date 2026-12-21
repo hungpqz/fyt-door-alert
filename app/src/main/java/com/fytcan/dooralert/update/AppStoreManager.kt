@@ -94,12 +94,19 @@ object AppStoreManager {
         _state.value = _state.value.copy(rows = _state.value.rows.map { if (it.entry.pkg == pkg) f(it) else it })
     }
 
+    /**
+     * Bản hệ thống có quyền INSTALL_PACKAGES: phiên cài chạy luôn, không hiện bảng xác nhận.
+     * Bản thường: Android hỏi người dùng một lần mỗi lần cài.
+     */
+    fun silent(c: Context): Boolean =
+        c.checkSelfPermission("android.permission.INSTALL_PACKAGES") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     /** Cài hoặc cập nhật app [pkg]. */
     fun install(c: Context, pkg: String) {
         val app = c.applicationContext
         val row = _state.value.rows.firstOrNull { it.entry.pkg == pkg } ?: return
         val v = row.latest ?: run { update(pkg) { it.copy(phase = Phase.Error("Chưa đọc được bản mới nhất, bấm Làm mới.")) }; return }
-        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+        if (!silent(app) && !app.packageManager.canRequestPackageInstalls()) {
             update(pkg) { it.copy(phase = Phase.Error("Cần cho phép DoorAlert cài ứng dụng: bật lên rồi bấm lại.")) }
             app.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
