@@ -57,6 +57,8 @@ object LIcons {
     val Mic = icon("mic", rect(9f, 2f, 6f, 12f, 3f), "M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8")
     val Nav = icon("nav", "M3 11 22 2l-9 19-2-8-8-2z")
     val Home = icon("home", "M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z")
+    /** Mũ tốt nghiệp: ô "Trường". */
+    val School = icon("school", "M2 9l10-5 10 5-10 5z", "M6 11v5c3 2.5 9 2.5 12 0v-5", "M22 9v6")
     val Plus = icon("plus", "M12 5v14M5 12h14")
     val Grid = icon("grid", rect(3f, 3f, 7f, 7f, 1.5f), rect(14f, 3f, 7f, 7f, 1.5f), rect(3f, 14f, 7f, 7f, 1.5f), rect(14f, 14f, 7f, 7f, 1.5f))
     val Close = icon("close", "M6 6l12 12M18 6 6 18")

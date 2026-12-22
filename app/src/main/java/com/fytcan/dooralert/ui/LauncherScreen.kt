@@ -304,7 +304,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            StatusBar(d, fuelPct, now, gearAlert,
+            StatusBar(d, fuelPct, now, gearAlert, tabs = compact,
                 onNight = { LauncherBus.night.value = true },
                 onSettings = { go(Screen.LauncherSettings) },
                 onLongClock = { edit = true })
@@ -373,7 +373,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StatusBar(
-    d: DashData, fuelPct: Double?, now: Date, gearAlert: Boolean,
+    d: DashData, fuelPct: Double?, now: Date, gearAlert: Boolean, tabs: Boolean,
     onNight: () -> Unit, onSettings: () -> Unit, onLongClock: () -> Unit,
 ) {
     val st = d.air?.let { Climate.decode(it.data) }
@@ -400,6 +400,7 @@ private fun StatusBar(
         ValueChip(LIcons.Battery, LSky, d.voltage, "%.1f", "V",
             color = d.voltage?.let { if (Dashboard.voltLevel(it.value) == 1) LHi else LBad })
         Spacer(Modifier.weight(1f))
+        if (tabs) { PanelTabs(); Spacer(Modifier.weight(1f)) }
         Column(
             horizontalAlignment = Alignment.End,
             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onLongClock),
@@ -484,9 +485,49 @@ private fun SquareButton(icon: ImageVector, tint: Color, onClick: () -> Unit) {
 
 // ───────────────────────── Khối xe ─────────────────────────
 
+/** 4 tab đổi nội dung khung giữa (bố cục Gọn): Nhạc, Bản đồ, Radio, Đồng hồ. */
+@Composable
+private fun PanelTabs() {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val panel by prefs.panelApp.collectAsState()
+    val sel = when (panel) {
+        PinnedPip.YT_MUSIC, LauncherPrefs.PANEL_NOW_PLAYING -> SwitchTarget.MUSIC
+        PinnedPip.MAPS -> SwitchTarget.MAPS
+        LauncherPrefs.PANEL_RADIO -> SwitchTarget.RADIO
+        LauncherPrefs.PANEL_GAUGES -> SwitchTarget.GAUGES
+        else -> null
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((t, label) in listOf(
+            SwitchTarget.MUSIC to "Nhạc", SwitchTarget.MAPS to "Bản đồ",
+            SwitchTarget.RADIO to "Radio", SwitchTarget.GAUGES to "Đồng hồ",
+        )) {
+            val on = t == sel
+            Box(
+                Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) LCyan.copy(alpha = 0.18f) else Color.Transparent)
+                    .clickable {
+                        // Bản thường không có khung app: "Nhạc" = khung Đang phát của DoorAlert.
+                        if (t == SwitchTarget.MUSIC && !PinnedPip.available) prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING)
+                        else Switcher.go(ctx, t)
+                    }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) LCyan else LHi, fontSize = 16.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CarCard(d: DashData, modifier: Modifier) {
-    val open = d.openDoors
+    val open = if (d.doorsKnown) d.openDoors else emptySet()
     Column(
         modifier.clip(RoundedCornerShape(20.dp)).background(LPanel)
             .border(1.dp, if (open.isEmpty()) LEdge else LBad, RoundedCornerShape(20.dp))
@@ -504,11 +545,12 @@ private fun CarCard(d: DashData, modifier: Modifier) {
             color = if (d.reverse) LStale else LLo, fontSize = if (d.reverse) 14.sp else 12.sp, fontWeight = FontWeight.Bold)
         FiestaTop(open, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
         val msg = when {
+            !d.doorsKnown -> "Chưa có dữ liệu cửa"
             open.isEmpty() -> "Tất cả cửa đã đóng"
             open.size == 1 -> "${open.first().labelVi} đang mở"
             else -> "${open.size} cửa đang mở"
         }
-        Text(msg, color = if (open.isEmpty()) LOk else LBad, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        Text(msg, color = if (!d.doorsKnown) LLo else if (open.isEmpty()) LOk else LBad, fontSize = 17.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -1124,7 +1166,7 @@ private fun HelpModal(onClose: () -> Unit, go: (Screen) -> Unit, openDrawer: () 
     fun settings(cat: String) { onClose(); LauncherBus.settingsCat.value = cat; go(Screen.LauncherSettings) }
     val items = listOf(
         HelpItem(LIcons.Right, LCyan, "Chuyển nhanh khung giữa",
-            "Một phím xe xoay vòng YouTube Music → Maps → Radio → Đồng hồ ngay trong khung giữa. Trợ lý cũng chuyển được.",
+            "Bấm tab Nhạc / Bản đồ / Radio / Đồng hồ trên thanh trên cùng, hoặc một phím xe xoay vòng ngay trong khung giữa. Trợ lý cũng chuyển được.",
             "Thử chuyển") { onClose(); Switcher.next(ctx) },
         HelpItem(LIcons.Music, Color(0xFFA78BFA), "Radio trực tuyến",
             "VOV, VOH, đài tỉnh; chọn kênh ngay trong khung giữa. Nói \"mở VOV giao thông\" cũng được.",
@@ -1283,9 +1325,10 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
                 NetPill(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn, Modifier.weight(1f)) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
             }
         }
-        // Dẫn đường nhanh + mở ngăn app (thay hàng dock).
+        // Đi đâu: 4 địa điểm (chạm dẫn đường, giữ sửa địa chỉ).
         val home = places[SavedPlace.HOME].orEmpty().trim()
         val work = places[SavedPlace.WORK].orEmpty().trim()
+        val school = places[SavedPlace.SCHOOL].orEmpty().trim()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SmallTile(LIcons.Home, LOk, "Về nhà", Modifier.weight(1f), onLong = { onAskPlace(SavedPlace.HOME) }) {
                 if (home.isEmpty()) onAskPlace(SavedPlace.HOME) else Nav.to(ctx, home)
@@ -1295,18 +1338,21 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SmallTile(LIcons.School, Color(0xFFF472B6), "Trường", Modifier.weight(1f), onLong = { onAskPlace(SavedPlace.SCHOOL) }) {
+                if (school.isEmpty()) onAskPlace(SavedPlace.SCHOOL) else Nav.to(ctx, school)
+            }
             SmallTile(LIcons.Fuel, Color(0xFFFBBF24), "Cây xăng", Modifier.weight(1f)) { Nav.findGas(ctx) }
-            SmallTile(LIcons.Grid, Color(0xFFC084FC), "Ứng dụng", Modifier.weight(1f), onClick = onAllApps)
         }
-        // 4 app nhanh (ô dock 1–4): chạm mở, giữ để đổi.
+        // 4 app nhanh (ô dock 1–4, chạm mở, giữ để đổi) + nút Tất cả.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })
+            for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i }, width = 60.dp)
+            DockItem(DockSlot.AllApps, false, onAllApps, onEdit = onAllApps, width = 60.dp)
         }
-        // Chuyến đi (gọn).
+        // Chuyến đi: "Còn đi được" chữ lớn, ba số phụ bên dưới.
         Column(
             Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(LPanel)
                 .border(1.dp, LEdge, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1315,16 +1361,19 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
             val learn by FuelLearn.state.collectAsState()
             val l100 = remember(learn) { FuelLearn.effective(ctx) }
             val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), l100) }
-            Text("CHUYẾN ĐI", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
-            Row {
-                TripStat("%.1f".format(trip.km), "km", "Quãng đường", Modifier.weight(1f))
-                TripStat(range?.let { "~%.0f".format(it) } ?: "—", "km",
-                    if (learn.learned != null) "Còn đi · %.1f L/100".format(l100) else "Còn đi được", Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(range?.let { "~%.0f".format(it) } ?: "—", color = LHi, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
+                Text(" km", color = LLo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+                Spacer(Modifier.weight(1f))
+                Text("CHUYẾN ĐI", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(bottom = 6.dp))
             }
+            Text(if (learn.learned != null) "Còn đi được · %.1f L/100 km".format(l100) else "Còn đi được", color = LLo, fontSize = 12.sp)
             Row {
                 val m = trip.drivingMs / 60_000
-                TripStat("%d:%02d".format(m / 60, m % 60), "", "Thời gian chạy", Modifier.weight(1f))
-                TripStat(trip.avgKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Trung bình", Modifier.weight(1f))
+                TripStat("%.1f".format(trip.km), "km", "Đã đi", Modifier.weight(1f))
+                TripStat("%d:%02d".format(m / 60, m % 60), "", "Thời gian", Modifier.weight(1f))
+                TripStat(trip.avgKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Trung bình", Modifier.weight(1.1f))
             }
         }
     }
@@ -1404,16 +1453,16 @@ private fun NetButton(icon: ImageVector, label: String, isOn: (Context) -> Boole
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DockItem(slot: DockSlot, edit: Boolean, onAllApps: () -> Unit, onEdit: () -> Unit) {
+private fun DockItem(slot: DockSlot, edit: Boolean, onAllApps: () -> Unit, onEdit: () -> Unit, width: Dp = 84.dp) {
     val ctx = LocalContext.current
     val pkg = remember(slot) { Dock.resolve(slot) { Apps.installed(ctx, it) } }
     val label = when {
-        slot is DockSlot.AllApps -> "Tất cả app"
+        slot is DockSlot.AllApps -> if (width < 84.dp) "Tất cả" else "Tất cả app"
         pkg != null -> remember(pkg) { Apps.label(ctx, pkg) }
         else -> "Trống"
     }
     Column(
-        Modifier.width(84.dp).combinedClickable(
+        Modifier.width(width).combinedClickable(
             onClick = {
                 when {
                     edit -> onEdit()

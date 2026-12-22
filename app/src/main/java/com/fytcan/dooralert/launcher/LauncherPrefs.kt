@@ -112,10 +112,10 @@ class LauncherPrefs private constructor(ctx: Context) {
     fun setPanelApp(v: String) { sp.edit().putString(K_PANEL_APP, v).apply(); _panelApp.value = v }
 
     /**
-     * Bố cục màn chính: [LAYOUT_CLASSIC] = có hàng dock dưới cùng (như cũ);
+     * Bố cục màn chính (mặc định Gọn từ 0.22): [LAYOUT_CLASSIC] = có hàng dock dưới cùng (như cũ);
      * [LAYOUT_COMPACT] = bỏ hàng dock để khung giữa (YouTube Music) cao hơn, trợ lý và app nhanh ở cột phải.
      */
-    private val _layout = MutableStateFlow(sp.getString(K_LAYOUT, null) ?: LAYOUT_CLASSIC)
+    private val _layout = MutableStateFlow(sp.getString(K_LAYOUT, null) ?: LAYOUT_COMPACT)
     val layout: StateFlow<String> = _layout
     fun setLayout(v: String) { sp.edit().putString(K_LAYOUT, v).apply(); _layout.value = v }
 

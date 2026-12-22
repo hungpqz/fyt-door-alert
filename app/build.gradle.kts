@@ -14,8 +14,8 @@ android {
         targetSdk = 34
         // CI truyền -PciBuild=<số lần chạy> để versionCode luôn tăng (cần cho tự cập nhật).
         val ciBuild = (project.findProperty("ciBuild") as String?)?.toIntOrNull()
-        versionCode = if (ciBuild != null) 1000 + ciBuild else 20
-        versionName = "0.21.0" + (ciBuild?.let { "-b$it" } ?: "")
+        versionCode = if (ciBuild != null) 1000 + ciBuild else 21
+        versionName = "0.22.0" + (ciBuild?.let { "-b$it" } ?: "")
         // Nơi app tìm bản mới: thư mục release công khai chứa version.json + DoorAlert-debug.apk.
         val updateBase = (project.findProperty("updateBase") as String?)
             ?: "https://github.com/hungpqz/fyt-door-alert-releases/releases/download/latest/"
