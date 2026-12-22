@@ -1073,7 +1073,7 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
             for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NetButton(LIcons.Wifi, "Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
+            NetButton(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
             Box(
                 Modifier.size(88.dp).clip(CircleShape).background(LCyan)
                     .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.guide.value = true }),
@@ -1132,7 +1132,7 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NetPill(LIcons.Wifi, "Wi-Fi", NetControl::wifiOn, Modifier.weight(1f)) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
+                NetPill(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn, Modifier.weight(1f)) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
                 NetPill(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn, Modifier.weight(1f)) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
             }
         }
@@ -1228,7 +1228,8 @@ private fun NetPill(icon: ImageVector, label: String, isOn: (Context) -> Boolean
     ) {
         Icon(icon, label, tint = if (on) LCyan else LLo, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label + if (on) " · bật" else "", color = if (on) LCyan else LLo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        // Đang bật thì sáng màu (không thêm chữ, để "Dùng Wi-Fi" và "Phát Wi-Fi" cân nhau).
+        Text(label, color = if (on) LCyan else LLo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
