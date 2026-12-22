@@ -117,6 +117,7 @@ class DoorAlertService : Service() {
             overlay.show(doors, muted = !test && !out.beep, moving = out.moving, test = test)
             val beepOn = test || out.beep
             beeper.setAlerting(beepOn)
+            _alerting.value = beepOn
             // Giọng nói tiếng Việt: nói khi có cửa mới mở, nhắc lại 20 s/lần; không bíp đè lúc đang nói.
             if (Graph.settings(this).voiceAlert) {
                 speech.next(doors, beepOn, out.moving, now)?.let { voice.speak(it) }
@@ -128,6 +129,7 @@ class DoorAlertService : Service() {
         } else {
             speech.next(emptySet(), false, false, now)
             beeper.setAlerting(false)
+            _alerting.value = false
             overlay.hide()
         }
     }
@@ -148,6 +150,7 @@ class DoorAlertService : Service() {
     override fun onDestroy() {
         if (safeStop) { super.onDestroy(); return }
         _running.value = false
+        _alerting.value = false
         scope.cancel()
         runCatching { unregisterReceiver(wakeReceiver) }
         Graph.source(this).stopListening(listening)
@@ -197,6 +200,9 @@ class DoorAlertService : Service() {
 
         private val _running = MutableStateFlow(false)
         val running: StateFlow<Boolean> = _running
+        private val _alerting = MutableStateFlow(false)
+        /** Đang báo cửa có tiếng: phần đọc tin nhắn phải nhường. */
+        val alerting: StateFlow<Boolean> = _alerting
         private val _openDoors = MutableStateFlow<Set<Door>>(emptySet())
         /** Trạng thái cửa theo hồ sơ hiện tại (chưa qua chống nhấp nháy). */
         val openDoors: StateFlow<Set<Door>> = _openDoors

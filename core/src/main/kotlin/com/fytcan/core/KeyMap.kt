@@ -14,6 +14,7 @@ enum class KeyAction(
 ) {
     XIAOZHI("Xiaozhi: nói / dừng", KeyGroup.ASSIST),
     VOICE_ASSIST("Trợ lý giọng nói của máy (Google)", KeyGroup.ASSIST),
+    READ_MESSAGES("Đọc tin nhắn: bật / tắt (đang đọc thì dừng)", KeyGroup.ASSIST),
     MEDIA_PLAY_PAUSE("Phát / tạm dừng", KeyGroup.MEDIA),
     MEDIA_NEXT("Bài tiếp", KeyGroup.MEDIA),
     MEDIA_PREV("Bài trước", KeyGroup.MEDIA),

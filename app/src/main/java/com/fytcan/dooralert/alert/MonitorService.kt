@@ -17,6 +17,9 @@ import com.fytcan.core.KeyMapper
 import com.fytcan.dooralert.keys.KeyActionRunner
 import com.fytcan.dooralert.launcher.FuelMonitor
 import com.fytcan.dooralert.launcher.LauncherPrefs
+import com.fytcan.dooralert.msg.MsgPrefs
+import com.fytcan.dooralert.msg.MsgReader
+import com.fytcan.dooralert.msg.PhoneLink
 import com.fytcan.dooralert.obd.ObdManager
 import com.fytcan.dooralert.obd.ObdWidget
 import com.fytcan.dooralert.Graph
@@ -28,12 +31,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Service nền phụ: bảng tín hiệu nổi, phiên ghi log theo checklist và phím xe đã gán.
  * Tách khỏi DoorAlertService để tắt cảnh báo cửa không làm mất các phần này.
+ * Cũng giữ đường nhận và đọc tin nhắn từ điện thoại (msg/).
  * Tự dừng khi bảng tắt, không ghi log và không có phím nào được gán.
  */
 class MonitorService : Service() {
@@ -87,6 +92,16 @@ class MonitorService : Service() {
                 if (addr != null) ObdManager.start(this@MonitorService, addr, settings.obdBle)
             }
         }
+        // Đọc tin nhắn điện thoại: nối app "Zalo qua xe" trên điện thoại, nhận tin thì đọc.
+        val msgPrefs = MsgPrefs.get(this)
+        scope.launch {
+            combine(msgPrefs.enabled, msgPrefs.link) { on, link -> link.takeIf { on } }.collect { link ->
+                PhoneLink.stop()
+                if (link == null) { msgReader?.release(); msgReader = null; return@collect }
+                if (msgReader == null) msgReader = MsgReader(this@MonitorService, scope)
+                PhoneLink.start(this@MonitorService, link) { n -> scope.launch { msgReader?.onNote(n) } }
+            }
+        }
         // Widget màn hình chính: cập nhật 1 giây/lần khi có widget.
         // Cùng nhịp: làm mượt mức xăng, đọc cảnh báo dưới 10 % / 5 % (launcher hiện băng đỏ).
         scope.launch {
@@ -104,7 +119,7 @@ class MonitorService : Service() {
             while (isActive) {
                 val session = LogSession.state.value
                 val showPanel = settings.panelEnabled.value || session.active
-                if (!showPanel && keyRepo.map.value.isEmpty() && !settings.wantsMonitor && !ObdWidget.hasWidgets(this@MonitorService)) {
+                if (!showPanel && keyRepo.map.value.isEmpty() && !settings.wantsMonitor && !msgPrefs.enabled.value && !ObdWidget.hasWidgets(this@MonitorService)) {
                     panel.hide(); voltOverlay.hide(); stopSelf(); break
                 }
                 if (showPanel) panel.update(board.lines(), session) else panel.hide()
@@ -118,6 +133,7 @@ class MonitorService : Service() {
 
     private lateinit var voltOverlay: VoltageOverlay
     private lateinit var fuelVoice: DoorVoice
+    private var msgReader: MsgReader? = null
     private var shownVolt: String? = null
 
     /** Điện áp lên thanh trạng thái: biểu tượng thông báo (đổi khi lệch ≥ 0,1 V) và/hoặc chữ đè. */
@@ -149,6 +165,8 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         if (safeStop) { super.onDestroy(); return }
+        PhoneLink.stop()
+        msgReader?.release()
         scope.cancel()
         ObdManager.stop()
         Graph.source(this).stopListening(listening)

@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+  pull_request:            # chỉ test + build, không đăng bản phát hành
   workflow_dispatch:
 
 permissions:
@@ -43,6 +44,7 @@ jobs:
             DoorAlert-sys.apk
 
       - name: Publish "latest" pre-release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -53,6 +55,7 @@ jobs:
             --notes "Tự build từ commit ${GITHUB_SHA::7}. Cài: adb install -r DoorAlert-debug.apk"
 
       - name: Publish to public releases repo (for in-app auto update)
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |

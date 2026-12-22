@@ -11,6 +11,9 @@ App Android cho head unit FYT (chip UIS7862, hộp CAN Raise) trên Ford Fiesta 
 - **Chẩn đoán phần cứng:** RAM/bộ nhớ, nhiệt CPU, USB/thẻ nhớ, WiFi, GPS, 4G, Bluetooth, micro,
   loa trái/phải, cảm ứng, màn hình, phím, điện áp, camera lùi, đèn nền, radio.
 
+- **Đọc tin nhắn:** nhận tin Zalo, Messenger, SMS… từ app "Zalo qua xe" trên điện thoại và đọc bằng giọng Việt,
+  app đang phát nhạc tự im trong lúc đọc. Cài đặt → Đọc tin nhắn.
+
 App **chỉ đọc**: không bao giờ gửi lệnh xuống CAN. Đặc tả: [SPEC.md](SPEC.md). Luật cho Claude Code: [CLAUDE.md](CLAUDE.md).
 
 ## Cài nhanh (không cần build)

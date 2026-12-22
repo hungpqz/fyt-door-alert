@@ -91,6 +91,12 @@ object NowPlaying {
         m.getActiveSessions(ComponentName(ctx, MediaListener::class.java)).firstOrNull { it.packageName == pkg }
     }.getOrNull()
 
+    /** Mọi phiên đang thật sự phát (MsgReader tạm dừng hộ app không chịu nhường âm thanh). */
+    fun playing(ctx: Context): List<MediaController> = runCatching {
+        ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(ctx, MediaListener::class.java))
+            .filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+    }.getOrDefault(emptyList())
+
     private var appPkg: String? = null
     fun bind(ctx: Context) { appPkg = ctx.packageName }
 

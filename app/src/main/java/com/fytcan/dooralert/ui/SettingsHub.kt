@@ -44,6 +44,7 @@ enum class SettingsCat(val title: String, val sub: String, val icon: ImageVector
     SWITCH("Chuyển nhanh & phím", "Vòng chuyển, gán phím xe", LIcons.Right),
     XIAOZHI("Xiaozhi", "Trợ lý giọng nói, lệnh mẫu", LIcons.Mic),
     ALERT("Cảnh báo cửa", "Bíp, giọng, bảng tín hiệu", LIcons.Warn),
+    MESSAGE("Đọc tin nhắn", "Zalo, Messenger, SMS từ điện thoại", LIcons.Message),
     MUSIC("Nhạc & chuyến đi", "Phát nhanh, xăng, tổng kết", LIcons.Music),
     NIGHT("Màn tối", "Tự tắt, độ sáng", LIcons.Moon),
     CAR("Xe & kết nối", "OBD2, Bluetooth, điều hòa", LIcons.Speed),
@@ -132,6 +133,10 @@ private fun CatContent(cat: SettingsCat, go: (Screen) -> Unit) {
         SettingsCat.ALERT -> {
             SettingCard("Cảnh báo cửa") { AlertSection() }
             SettingCard("Bảng tín hiệu nổi và điện áp") { SignalPanelSection() }
+        }
+        SettingsCat.MESSAGE -> {
+            SettingCard("Đọc tin nhắn") { MessageReadSection() }
+            SettingCard("Kết nối điện thoại") { MessageLinkSection() }
         }
         SettingsCat.MUSIC -> {
             SettingCard("Nhạc và chuyến đi") { MusicAndTrip() }
