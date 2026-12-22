@@ -80,4 +80,11 @@ class DashboardTest {
         val d = Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 80_000, gpsSpeed = gps)
         assertNull(d.speed)
     }
+
+    @Test fun doorsUnknownWithoutCan() {
+        val off = Dashboard.build(emptyMap(), false, false, null, null, null, emptySet(), 0)
+        assertEquals(false, off.doorsKnown)
+        val on = Dashboard.build(emptyMap(), false, true, null, null, null, emptySet(), 0)
+        assertEquals(true, on.doorsKnown)
+    }
 }

@@ -58,6 +58,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, AppStore (Kho ứng dụng: apps.json, version.json, trạng thái cài), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
                MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
                LinkMessage; PHẢI giống hệt core/link của repo zalo-bt-call, test "vectơ chuẩn" canh),
+               FuelEconomy (tự học L/100 km thật từ OBD 0x5E hoặc MAF + tốc độ, ~300 km gần nhất, hiệu chỉnh theo đồng hồ xe),
                assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), Radio (kênh VOV/VOH/Hà Nội, khớp tên nói), News (RSS VnExpress → tóm tắt), MicGain (độ nhạy micro), Chime (âm báo sẵn sàng / lỗi, PCM), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
                AppMatcher tìm app theo tên nói, Vn bỏ dấu, OpusCodec dùng Concentus)
 - app/ .../          Graph (DI thủ công), Settings
@@ -75,7 +76,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../launcher/ RadioPlayer (radio trực tuyến: MediaPlayer + MediaSession, link nhà đài lần lượt rồi Radio Browser; status cho khung Radio),
                      NetControl (Wi-Fi / phát Wi-Fi: nút cạnh micro, lệnh Xiaozhi self.network.control, phím xe),
                      PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống; app bị đẩy khỏi ngăn: thử setTaskWindowingMode trước, phải dừng thì tự phát lại; kiểm 0,2 s, nhật ký history), Switcher (chuyển nhanh: phím/Xiaozhi,
-                     core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển), FuelMonitor (MonitorService gọi mỗi giây),
+                     core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển, bố cục layout: classic / compact), FuelMonitor (MonitorService gọi mỗi giây), FuelLearn (học mức tiêu hao, TripMonitor gọi; "Còn đi được" dùng số đã học),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
 - app/ .../msg/      PhoneLink (máy khách: Bluetooth RFCOMM của Android rồi Wi-Fi, tự nối lại), MsgReader (TTS, làm im app khác,
                      nhường cảnh báo cửa/Xiaozhi), MsgCard (thẻ nổi), MsgPrefs; MonitorService giữ; giao diện ui/MessageCard
@@ -87,7 +88,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - app/ .../diag/     DiagTest + DiagRegistry + SystemTests (FirmwareKeyTest: firmware có ký bằng khóa AOSP công khai không, core PlatformKey), mỗi bài trả về PASS/FAIL/CONFIRM/SKIP + lý do
 - app/ .../ui/       MainActivity (Compose, cũng là màn HOME), Launcher (màn chính theo bản nháp đã duyệt 2026-12-10:
                      thanh trạng thái chỉ icon, khối xe, widget, dock 4+Xiaozhi+4, màn tối, ngăn app; 0.14: bản nháp 3b không widget: khung Đang phát
-                     (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripRecorder, TripMonitor; 0.15: tắt máy hiện bảng tổng kết 10 s, lưu trips.csv)), LauncherSettings (có DPI + cỡ widget), RadioPanel (khung Radio trong vòng chuyển: kênh đang nghe + chọn kênh), AppStoreScreen (Cài đặt → Kho ứng dụng),
+                     (launcher/NowPlaying, Music) + Phát nhanh (core QuickPlay), dẫn đường + Chuyến đi (core TripRecorder, TripMonitor; 0.15: tắt máy hiện bảng tổng kết 10 s, lưu trips.csv)), LauncherSettings (có DPI + cỡ widget, chọn bố cục), bố cục Gọn (mặc định từ 0.22; tài liệu bố cục: claude.ai/artifact/RQDjsEBUCb6qkeqPUdFdkK; thanh trạng thái có 4 tab PanelTabs Nhạc/Bản đồ/Radio/Đồng hồ; không có CAN thì khối xe ghi "Chưa có dữ liệu cửa" (DashData.doorsKnown); LauncherScreen.CompactSide: bỏ hàng dock, cột phải = trợ lý A.I (giữ lâu mở HelpModal: lệnh trợ lý + tính năng launcher có lối tắt; Cổ điển: giữ nút micro cũng vậy) + Wi-Fi, đi đâu 2×2 (Nhà, Công ty, Trường, Cây xăng), 4 app nhanh + Tất cả, chuyến đi ("Còn đi được" chữ lớn)), RadioPanel (khung Radio trong vòng chuyển: kênh đang nghe + chọn kênh), AppStoreScreen (Cài đặt → Kho ứng dụng),
                      Dashboard (bảng đồng hồ cũ), Settings (mọi cài đặt, log, debug), Doors, Wizard, Debug, Log, KeyMap, Obd, Diagnostics, DiagScreens
 - app/src/main/aidl/com/syu/ipc/  chỗ đặt AIDL thật (tùy chọn, hiện trống)
 - docs/device/       thông tin máy, kết quả jadx, codes.md (mã đã xác minh trên xe)

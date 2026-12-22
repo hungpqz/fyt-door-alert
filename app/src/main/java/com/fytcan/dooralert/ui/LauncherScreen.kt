@@ -1,5 +1,10 @@
 package com.fytcan.dooralert.ui
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.fytcan.core.SwitchTarget
+import com.fytcan.dooralert.launcher.Switcher
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -96,6 +101,7 @@ import com.fytcan.dooralert.launcher.AppEntry
 import com.fytcan.dooralert.launcher.Apps
 import com.fytcan.dooralert.launcher.FiestaTop
 import com.fytcan.dooralert.launcher.FuelMonitor
+import com.fytcan.dooralert.launcher.FuelLearn
 import com.fytcan.dooralert.launcher.GpsSpeed
 import com.fytcan.dooralert.launcher.LIcons
 import com.fytcan.dooralert.launcher.LauncherBus
@@ -266,6 +272,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
 
     // Khung giữa: app chạy thật trong ngăn PiP ghim (bản hệ thống) hoặc khung Đang phát.
     val panelApp by prefs.panelApp.collectAsState()
+    val compact = prefs.layout.collectAsState().value == LauncherPrefs.LAYOUT_COMPACT
     val gaugesPanel = PinnedPip.available && panelApp == LauncherPrefs.PANEL_GAUGES
     val radioPanel = panelApp == LauncherPrefs.PANEL_RADIO
     val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel
@@ -297,7 +304,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            StatusBar(d, fuelPct, now, gearAlert,
+            StatusBar(d, fuelPct, now, gearAlert, tabs = compact,
                 onNight = { LauncherBus.night.value = true },
                 onSettings = { go(Screen.LauncherSettings) },
                 onLongClock = { edit = true })
@@ -316,16 +323,18 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                     GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
                 } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
-                        !LauncherBus.guide.collectAsState().value && !updatePromptOpen &&
+                        !LauncherBus.guide.collectAsState().value && !LauncherBus.help.collectAsState().value && !updatePromptOpen &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),
                         modifier = Modifier.weight(1f).fillMaxHeight())
                 } else {
                     MediaPanel(Modifier.weight(1f).fillMaxHeight())
                 }
-                SidePanel(fuelPct, onAskPlace = { askPlace = it }, Modifier.width(330.dp).fillMaxHeight())
+                if (compact) CompactSide(fuelPct, edit, onAskPlace = { askPlace = it }, onAllApps = { drawer = true },
+                    Modifier.width(340.dp).fillMaxHeight())
+                else SidePanel(fuelPct, onAskPlace = { askPlace = it }, Modifier.width(330.dp).fillMaxHeight())
             }
-            DockBar(edit, onAllApps = { drawer = true })
+            if (!compact) DockBar(edit, onAllApps = { drawer = true })
         }
         if (fuelPct != null && fuel.warning && !fuel.dismissed && !night) {
             FuelBanner(fuelPct, Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 24.dp).width(820.dp))
@@ -345,6 +354,14 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         // Giữ nút micro: bảng lệnh Xiaozhi (lớp phủ trong cửa sổ launcher).
         val guideOpen by LauncherBus.guide.collectAsState()
         if (guideOpen) XiaozhiGuideOverlay(onClose = { LauncherBus.guide.value = false })
+        // Bảng Trợ giúp (nút ? cạnh trợ lý A.I).
+        val helpOpen by LauncherBus.help.collectAsState()
+        if (helpOpen) HelpModal(
+            onClose = { LauncherBus.help.value = false },
+            go = go,
+            openDrawer = { drawer = true },
+            askHome = { askPlace = SavedPlace.HOME },
+        )
         // Tắt máy: bảng tổng kết chuyến đi, tự đóng sau 10 s, chạm để đóng sớm.
         val tripShown by TripMonitor.summary.collectAsState()
         tripShown?.let { TripSummaryModal(it, onClose = { TripMonitor.summary.value = null }) }
@@ -356,7 +373,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StatusBar(
-    d: DashData, fuelPct: Double?, now: Date, gearAlert: Boolean,
+    d: DashData, fuelPct: Double?, now: Date, gearAlert: Boolean, tabs: Boolean,
     onNight: () -> Unit, onSettings: () -> Unit, onLongClock: () -> Unit,
 ) {
     val st = d.air?.let { Climate.decode(it.data) }
@@ -383,6 +400,7 @@ private fun StatusBar(
         ValueChip(LIcons.Battery, LSky, d.voltage, "%.1f", "V",
             color = d.voltage?.let { if (Dashboard.voltLevel(it.value) == 1) LHi else LBad })
         Spacer(Modifier.weight(1f))
+        if (tabs) { PanelTabs(); Spacer(Modifier.weight(1f)) }
         Column(
             horizontalAlignment = Alignment.End,
             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onLongClock),
@@ -467,9 +485,49 @@ private fun SquareButton(icon: ImageVector, tint: Color, onClick: () -> Unit) {
 
 // ───────────────────────── Khối xe ─────────────────────────
 
+/** 4 tab đổi nội dung khung giữa (bố cục Gọn): Nhạc, Bản đồ, Radio, Đồng hồ. */
+@Composable
+private fun PanelTabs() {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val panel by prefs.panelApp.collectAsState()
+    val sel = when (panel) {
+        PinnedPip.YT_MUSIC, LauncherPrefs.PANEL_NOW_PLAYING -> SwitchTarget.MUSIC
+        PinnedPip.MAPS -> SwitchTarget.MAPS
+        LauncherPrefs.PANEL_RADIO -> SwitchTarget.RADIO
+        LauncherPrefs.PANEL_GAUGES -> SwitchTarget.GAUGES
+        else -> null
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(14.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((t, label) in listOf(
+            SwitchTarget.MUSIC to "Nhạc", SwitchTarget.MAPS to "Bản đồ",
+            SwitchTarget.RADIO to "Radio", SwitchTarget.GAUGES to "Đồng hồ",
+        )) {
+            val on = t == sel
+            Box(
+                Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) LCyan.copy(alpha = 0.18f) else Color.Transparent)
+                    .clickable {
+                        // Bản thường không có khung app: "Nhạc" = khung Đang phát của DoorAlert.
+                        if (t == SwitchTarget.MUSIC && !PinnedPip.available) prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING)
+                        else Switcher.go(ctx, t)
+                    }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = if (on) LCyan else LHi, fontSize = 16.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CarCard(d: DashData, modifier: Modifier) {
-    val open = d.openDoors
+    val open = if (d.doorsKnown) d.openDoors else emptySet()
     Column(
         modifier.clip(RoundedCornerShape(20.dp)).background(LPanel)
             .border(1.dp, if (open.isEmpty()) LEdge else LBad, RoundedCornerShape(20.dp))
@@ -487,11 +545,12 @@ private fun CarCard(d: DashData, modifier: Modifier) {
             color = if (d.reverse) LStale else LLo, fontSize = if (d.reverse) 14.sp else 12.sp, fontWeight = FontWeight.Bold)
         FiestaTop(open, Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp))
         val msg = when {
+            !d.doorsKnown -> "Chưa có dữ liệu cửa"
             open.isEmpty() -> "Tất cả cửa đã đóng"
             open.size == 1 -> "${open.first().labelVi} đang mở"
             else -> "${open.size} cửa đang mở"
         }
-        Text(msg, color = if (open.isEmpty()) LOk else LBad, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+        Text(msg, color = if (!d.doorsKnown) LLo else if (open.isEmpty()) LOk else LBad, fontSize = 17.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -754,7 +813,9 @@ private fun SidePanel(fuelPct: Double?, onAskPlace: (SavedPlace) -> Unit, modifi
         ) {
             Text("CHUYẾN ĐI", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             Spacer(Modifier.height(10.dp))
-            val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), prefs.litersPer100.toDouble()) }
+            val learn by FuelLearn.state.collectAsState()
+            val l100 = remember(learn) { FuelLearn.effective(ctx) }
+            val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), l100) }
             Row {
                 TripStat("%.1f".format(trip.km), "km", "Quãng đường", Modifier.weight(1f))
                 val m = trip.drivingMs / 60_000
@@ -763,7 +824,8 @@ private fun SidePanel(fuelPct: Double?, onAskPlace: (SavedPlace) -> Unit, modifi
             Spacer(Modifier.height(10.dp))
             Row {
                 TripStat(trip.avgKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Trung bình", Modifier.weight(1f))
-                TripStat(range?.let { "~%.0f".format(it) } ?: "—", "km", "Còn đi được", Modifier.weight(1f))
+                TripStat(range?.let { "~%.0f".format(it) } ?: "—", "km",
+                    if (learn.learned != null) "Còn đi được · %.1f L/100".format(l100) else "Còn đi được", Modifier.weight(1f))
             }
         }
     }
@@ -1066,12 +1128,12 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
             for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i })
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NetButton(LIcons.Wifi, "Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
+            NetButton(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
             Box(
                 Modifier.size(88.dp).clip(CircleShape).background(LCyan)
-                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.guide.value = true }),
+                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.help.value = true }),
                 contentAlignment = Alignment.Center,
-            ) { Icon(LIcons.Mic, "Xiaozhi (giữ để xem lệnh)", tint = LBg, modifier = Modifier.size(38.dp)) }
+            ) { Icon(LIcons.Mic, "Trợ lý A.I (giữ để xem trợ giúp)", tint = LBg, modifier = Modifier.size(38.dp)) }
             NetButton(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1084,6 +1146,286 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
             onPick = { prefs.setDockSlot(idx, it); picking = null },
             onClose = { picking = null },
         )
+    }
+}
+
+// ───────────────────────── Trợ giúp ─────────────────────────
+
+/** Một tính năng trong bảng Trợ giúp: giới thiệu ngắn + lối tắt. */
+private data class HelpItem(val icon: ImageVector, val tint: Color, val title: String, val text: String, val action: String, val run: () -> Unit)
+
+/**
+ * Bảng Trợ giúp: tab "Trợ lý A.I" (cách dùng + bảng lệnh mẫu) và tab "Tính năng launcher"
+ * (mỗi tính năng một dòng giới thiệu và nút lối tắt mở thẳng chỗ đó). Chạm ra ngoài hoặc Back để đóng.
+ */
+@Composable
+private fun HelpModal(onClose: () -> Unit, go: (Screen) -> Unit, openDrawer: () -> Unit, askHome: () -> Unit) {
+    val ctx = LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+    BackHandler(onBack = onClose)
+    fun settings(cat: String) { onClose(); LauncherBus.settingsCat.value = cat; go(Screen.LauncherSettings) }
+    val items = listOf(
+        HelpItem(LIcons.Right, LCyan, "Chuyển nhanh khung giữa",
+            "Bấm tab Nhạc / Bản đồ / Radio / Đồng hồ trên thanh trên cùng, hoặc một phím xe xoay vòng ngay trong khung giữa. Trợ lý cũng chuyển được.",
+            "Thử chuyển") { onClose(); Switcher.next(ctx) },
+        HelpItem(LIcons.Music, Color(0xFFA78BFA), "Radio trực tuyến",
+            "VOV, VOH, đài tỉnh; chọn kênh ngay trong khung giữa. Nói \"mở VOV giao thông\" cũng được.",
+            "Mở Radio") { onClose(); Switcher.go(ctx, SwitchTarget.RADIO) },
+        HelpItem(LIcons.Speed, Color(0xFFFBBF24), "Bảng đồng hồ",
+            "Đồng hồ tốc độ và vòng tua lớn (OBD), thay cho khung nhạc.",
+            "Mở đồng hồ") { onClose(); Switcher.go(ctx, SwitchTarget.GAUGES) },
+        HelpItem(LIcons.Home, LOk, "Dẫn đường nhanh",
+            "Về nhà, Công ty, Cây xăng gần nhất: một chạm mở Google Maps. Giữ ô để đổi địa chỉ.",
+            "Đặt địa chỉ nhà") { onClose(); askHome() },
+        HelpItem(LIcons.Grid, Color(0xFFC084FC), "Ứng dụng & 4 app nhanh",
+            "Nút Ứng dụng mở tất cả app. 4 ô app nhanh: chạm để mở, giữ để đổi app.",
+            "Mở Ứng dụng") { onClose(); openDrawer() },
+        HelpItem(LIcons.Fuel, Color(0xFFF59E0B), "Chuyến đi & xăng",
+            "Nổ máy bắt đầu chuyến, tắt máy hiện tổng kết. \"Còn đi được\" theo mức tiêu hao tự học từ OBD.",
+            "Cài đặt xăng") { settings("MUSIC") },
+        HelpItem(LIcons.Moon, Color(0xFF93C5FD), "Màn tối",
+            "Màn đen chỉ còn đồng hồ, tự bật khi lâu không chạm (tùy chọn). Chạm để thoát.",
+            "Bật màn tối") { onClose(); LauncherBus.night.value = true },
+        HelpItem(LIcons.Warn, LBad, "Cảnh báo cửa",
+            "Cửa, cốp, capo mở thì hiện cảnh báo và bíp tới khi đóng; chạy nhanh thì bíp dồn.",
+            "Cài đặt cảnh báo") { settings("ALERT") },
+        HelpItem(LIcons.Right, Color(0xFF60A5FA), "Gán phím vô lăng",
+            "Gán phím xe cho trợ lý, chuyển nhanh, Radio, Wi-Fi, màn tối…",
+            "Gán phím") { onClose(); go(Screen.KeyMap) },
+        HelpItem(LIcons.Grid, Color(0xFF22D3EE), "Kho ứng dụng",
+            "Cài và cập nhật app cho màn (vd. Radio Việt) qua mạng, không cần USB.",
+            "Mở kho") { settings("STORE") },
+        HelpItem(LIcons.Gear, LLo, "Cập nhật & hệ thống",
+            "DoorAlert tự kiểm bản mới và hỏi cài khi xe đứng yên.",
+            "Mở cài đặt") { settings("SYSTEM") },
+    )
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(1060.dp).heightIn(max = 620.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(24.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(LIcons.Help, null, tint = LCyan, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Trợ giúp", color = LHi, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(20.dp))
+                listOf("Trợ lý A.I", "Tính năng launcher").forEachIndexed { i, t ->
+                    Box(
+                        Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(if (tab == i) LCyan else LTile)
+                            .clickable { tab = i }.padding(horizontal = 18.dp, vertical = 9.dp),
+                    ) { Text(t, color = if (tab == i) LBg else LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(44.dp).clip(CircleShape).background(LTile).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                    Icon(LIcons.Plus, "Đóng", tint = LLo, modifier = Modifier.size(22.dp).rotate(45f))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (tab == 0) {
+                Text(
+                    "Chạm nút micro (hoặc phím vô lăng đã gán) rồi nói khi nghe tiếng \"ting\". Nhạc tự tạm dừng và phát lại khi trợ lý nói xong. " +
+                        "Nói tự nhiên, không cần đúng từng chữ. Vài câu mẫu:",
+                    color = LLo, fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                XiaozhiGuideList(light = true, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(LCyan)
+                        .clickable { onClose(); AssistantService.talk(ctx) }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        Text("Nói thử ngay", color = LBg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(LTile)
+                        .clickable { settings("XIAOZHI") }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        Text("Cài đặt trợ lý (micro, lệnh riêng)", color = LHi, fontSize = 15.sp)
+                    }
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { HelpCard(it, Modifier.weight(1f)) }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpCard(it: HelpItem, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(16.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(it.tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(it.icon, null, tint = it.tint, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(it.title, color = LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(it.text, color = LLo, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.clip(RoundedCornerShape(50)).background(LTile).border(1.dp, LEdge, RoundedCornerShape(50))
+            .clickable(onClick = it.run).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(it.action, color = LCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+// ───────────────────────── Bố cục Gọn: cột phải (không có hàng dock) ─────────────────────────
+
+/**
+ * Cột phải của bố cục Gọn: trợ lý Xiaozhi (to, dễ bấm) + Wi-Fi / phát Wi-Fi, dẫn đường nhanh,
+ * 4 app nhanh (ô dock 1–4, sửa như dock) và thẻ chuyến đi. Hàng dock dưới cùng bỏ đi để khung giữa cao hơn.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace) -> Unit, onAllApps: () -> Unit, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val places by AssistantPrefs.get(ctx).places.collectAsState()
+    val slots by prefs.dock.collectAsState()
+    val trip by TripMonitor.state.collectAsState()
+    var picking by remember { mutableStateOf<Int?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Trợ lý: chạm để nói, giữ để xem bảng lệnh.
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LCyan.copy(alpha = 0.12f))
+                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.help.value = true })
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(64.dp).clip(CircleShape).background(LCyan), contentAlignment = Alignment.Center) {
+                    Icon(LIcons.Mic, "Xiaozhi", tint = LBg, modifier = Modifier.size(32.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Trợ lý A.I", color = LHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Chạm để nói · giữ để xem trợ giúp", color = LLo, fontSize = 12.sp, maxLines = 1)
+                }
+
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NetPill(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn, Modifier.weight(1f)) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
+                NetPill(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn, Modifier.weight(1f)) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
+            }
+        }
+        // Đi đâu: 4 địa điểm (chạm dẫn đường, giữ sửa địa chỉ).
+        val home = places[SavedPlace.HOME].orEmpty().trim()
+        val work = places[SavedPlace.WORK].orEmpty().trim()
+        val school = places[SavedPlace.SCHOOL].orEmpty().trim()
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SmallTile(LIcons.Home, LOk, "Về nhà", Modifier.weight(1f), onLong = { onAskPlace(SavedPlace.HOME) }) {
+                if (home.isEmpty()) onAskPlace(SavedPlace.HOME) else Nav.to(ctx, home)
+            }
+            SmallTile(LIcons.Nav, Color(0xFF60A5FA), "Công ty", Modifier.weight(1f), onLong = { onAskPlace(SavedPlace.WORK) }) {
+                if (work.isEmpty()) onAskPlace(SavedPlace.WORK) else Nav.to(ctx, work)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SmallTile(LIcons.School, Color(0xFFF472B6), "Trường", Modifier.weight(1f), onLong = { onAskPlace(SavedPlace.SCHOOL) }) {
+                if (school.isEmpty()) onAskPlace(SavedPlace.SCHOOL) else Nav.to(ctx, school)
+            }
+            SmallTile(LIcons.Fuel, Color(0xFFFBBF24), "Cây xăng", Modifier.weight(1f)) { Nav.findGas(ctx) }
+        }
+        // 4 app nhanh (ô dock 1–4, chạm mở, giữ để đổi) + nút Tất cả.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            for (i in 0 until 4) DockItem(slots[i], edit, onAllApps, onEdit = { picking = i }, width = 60.dp)
+            DockItem(DockSlot.AllApps, false, onAllApps, onEdit = onAllApps, width = 60.dp)
+        }
+        // Chuyến đi: "Còn đi được" chữ lớn, ba số phụ bên dưới.
+        Column(
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(LPanel)
+                .border(1.dp, LEdge, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            val learn by FuelLearn.state.collectAsState()
+            val l100 = remember(learn) { FuelLearn.effective(ctx) }
+            val range = fuelPct?.let { TripMeter.rangeKm(it, prefs.tankLiters.toDouble(), l100) }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(range?.let { "~%.0f".format(it) } ?: "—", color = LHi, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 36.sp)
+                Text(" km", color = LLo, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+                Spacer(Modifier.weight(1f))
+                Text("CHUYẾN ĐI", color = LSky, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(bottom = 6.dp))
+            }
+            Text(if (learn.learned != null) "Còn đi được · %.1f L/100 km".format(l100) else "Còn đi được", color = LLo, fontSize = 12.sp)
+            Row {
+                val m = trip.drivingMs / 60_000
+                TripStat("%.1f".format(trip.km), "km", "Đã đi", Modifier.weight(1f))
+                TripStat("%d:%02d".format(m / 60, m % 60), "", "Thời gian", Modifier.weight(1f))
+                TripStat(trip.avgKmh?.let { "%.0f".format(it) } ?: "—", "km/h", "Trung bình", Modifier.weight(1.1f))
+            }
+        }
+    }
+    picking?.let { idx ->
+        AppPicker(
+            title = "Chọn app cho ô ${idx + 1}",
+            onPick = { prefs.setDockSlot(idx, it); picking = null },
+            onClose = { picking = null },
+        )
+    }
+}
+
+/** Ô dẫn đường nhỏ: biểu tượng + tên trên một hàng (bố cục Gọn). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SmallTile(icon: ImageVector, tint: Color, title: String, modifier: Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    Row(
+        modifier.height(60.dp).clip(RoundedCornerShape(16.dp)).background(LTile).border(1.dp, Color(0xFF2E3B4B), RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(title, color = LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Nút bật/tắt mạng dạng viên (bố cục Gọn): sáng khi bật, đọc lại trạng thái mỗi 2 s. */
+@Composable
+private fun NetPill(icon: ImageVector, label: String, isOn: (Context) -> Boolean, modifier: Modifier, toggle: () -> String) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(isOn(ctx)) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(tick) { while (true) { on = isOn(ctx); delay(2_000) } }
+    Row(
+        modifier.height(48.dp).clip(RoundedCornerShape(50)).background(if (on) LCyan.copy(alpha = 0.22f) else LTile)
+            .border(1.5.dp, if (on) LCyan else LEdge, RoundedCornerShape(50))
+            .clickable {
+                val msg = toggle()
+                android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                tick++
+            }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, label, tint = if (on) LCyan else LLo, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(8.dp))
+        // Đang bật thì sáng màu (không thêm chữ, để "Dùng Wi-Fi" và "Phát Wi-Fi" cân nhau).
+        Text(label, color = if (on) LCyan else LLo, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1111,16 +1453,16 @@ private fun NetButton(icon: ImageVector, label: String, isOn: (Context) -> Boole
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DockItem(slot: DockSlot, edit: Boolean, onAllApps: () -> Unit, onEdit: () -> Unit) {
+private fun DockItem(slot: DockSlot, edit: Boolean, onAllApps: () -> Unit, onEdit: () -> Unit, width: Dp = 84.dp) {
     val ctx = LocalContext.current
     val pkg = remember(slot) { Dock.resolve(slot) { Apps.installed(ctx, it) } }
     val label = when {
-        slot is DockSlot.AllApps -> "Tất cả app"
+        slot is DockSlot.AllApps -> if (width < 84.dp) "Tất cả" else "Tất cả app"
         pkg != null -> remember(pkg) { Apps.label(ctx, pkg) }
         else -> "Trống"
     }
     Column(
-        Modifier.width(84.dp).combinedClickable(
+        Modifier.width(width).combinedClickable(
             onClick = {
                 when {
                     edit -> onEdit()

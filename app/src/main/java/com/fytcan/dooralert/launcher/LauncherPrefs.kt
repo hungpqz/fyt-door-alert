@@ -111,6 +111,14 @@ class LauncherPrefs private constructor(ctx: Context) {
     val panelApp: StateFlow<String> = _panelApp
     fun setPanelApp(v: String) { sp.edit().putString(K_PANEL_APP, v).apply(); _panelApp.value = v }
 
+    /**
+     * Bố cục màn chính (mặc định Gọn từ 0.22): [LAYOUT_CLASSIC] = có hàng dock dưới cùng (như cũ);
+     * [LAYOUT_COMPACT] = bỏ hàng dock để khung giữa (YouTube Music) cao hơn, trợ lý và app nhanh ở cột phải.
+     */
+    private val _layout = MutableStateFlow(sp.getString(K_LAYOUT, null) ?: LAYOUT_COMPACT)
+    val layout: StateFlow<String> = _layout
+    fun setLayout(v: String) { sp.edit().putString(K_LAYOUT, v).apply(); _layout.value = v }
+
     /** Tắt máy thì hiện bảng tổng kết chuyến đi ~10 s trên màn chính. */
     private val _tripSummary = MutableStateFlow(sp.getBoolean(K_TRIP_SUMMARY, true))
     val tripSummary: StateFlow<Boolean> = _tripSummary
@@ -134,6 +142,9 @@ class LauncherPrefs private constructor(ctx: Context) {
         private const val K_SWITCH = "switch_order"
         private const val K_SWITCH_V = "switch_order_v"
         private const val K_PANEL_APP = "panel_app"
+        private const val K_LAYOUT = "layout"
+        const val LAYOUT_CLASSIC = "classic"
+        const val LAYOUT_COMPACT = "compact"
         const val PANEL_NOW_PLAYING = "now_playing"
         /** Khung giữa hiện bảng đồng hồ của DoorAlert (tốc độ, vòng tua, xăng…). */
         const val PANEL_GAUGES = "gauges"

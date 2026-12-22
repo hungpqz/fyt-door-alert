@@ -29,6 +29,8 @@ data class DashData(
     val reverse: Boolean,
     val openDoors: Set<Door>,
     val air: AirFrame? = null,
+    /** Có kết nối hộp CAN: không có thì trạng thái cửa là "chưa biết", không phải "đã đóng". */
+    val doorsKnown: Boolean = true,
 )
 
 object Dashboard {
@@ -100,6 +102,7 @@ object Dashboard {
             reverse = reverse == true,
             openDoors = openDoors,
             air = air,
+            doorsKnown = canConnected,
         )
     }
 
