@@ -1089,9 +1089,9 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
             NetButton(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
             Box(
                 Modifier.size(88.dp).clip(CircleShape).background(LCyan)
-                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.guide.value = true }),
+                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.help.value = true }),
                 contentAlignment = Alignment.Center,
-            ) { Icon(LIcons.Mic, "Xiaozhi (giữ để xem lệnh)", tint = LBg, modifier = Modifier.size(38.dp)) }
+            ) { Icon(LIcons.Mic, "Trợ lý A.I (giữ để xem trợ giúp)", tint = LBg, modifier = Modifier.size(38.dp)) }
             NetButton(LIcons.Hotspot, "Phát Wi-Fi", NetControl::hotspotOn) { NetControl.setHotspot(ctx, !NetControl.hotspotOn(ctx)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1264,7 +1264,7 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
         ) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LCyan.copy(alpha = 0.12f))
-                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.guide.value = true })
+                    .combinedClickable(onClick = { AssistantService.talk(ctx) }, onLongClick = { LauncherBus.help.value = true })
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1274,14 +1274,9 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Trợ lý A.I", color = LHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Chạm để nói · giữ xem lệnh", color = LLo, fontSize = 12.sp, maxLines = 1)
+                    Text("Chạm để nói · giữ để xem trợ giúp", color = LLo, fontSize = 12.sp, maxLines = 1)
                 }
-                // Trợ giúp: lệnh trợ lý + giới thiệu tính năng launcher, có lối tắt.
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(LTile).border(1.dp, LEdge, CircleShape)
-                        .clickable { LauncherBus.help.value = true },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(LIcons.Help, "Trợ giúp", tint = LHi, modifier = Modifier.size(24.dp)) }
+
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NetPill(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn, Modifier.weight(1f)) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
