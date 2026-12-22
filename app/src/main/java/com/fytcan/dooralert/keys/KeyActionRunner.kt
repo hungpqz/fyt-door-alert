@@ -45,6 +45,17 @@ object KeyActionRunner {
                 KeyAction.VOICE_ASSIST -> ctx.startActivity(Intent(Intent.ACTION_VOICE_COMMAND).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 KeyAction.MUTE_DOOR_ALERT -> DoorAlertService.mute(ctx)
                 KeyAction.XIAOZHI -> com.fytcan.dooralert.assistant.AssistantService.talk(ctx)
+                KeyAction.READ_MESSAGES -> {
+                    // Đang đọc: chỉ dừng câu này. Không đọc: bật/tắt cả tính năng.
+                    val p = com.fytcan.dooralert.msg.MsgPrefs.get(ctx)
+                    if (com.fytcan.dooralert.msg.MsgReader.isSpeaking) com.fytcan.dooralert.msg.MsgReader.skipCurrent()
+                    else {
+                        val on = !p.enabled.value
+                        p.setEnabled(on)
+                        if (on) MonitorService.start(ctx)
+                        toast(ctx, if (on) "Đã bật đọc tin nhắn" else "Đã tắt đọc tin nhắn")
+                    }
+                }
                 KeyAction.NIGHT_MODE -> {
                     val bus = LauncherBus.night
                     bus.value = !bus.value

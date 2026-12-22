@@ -71,5 +71,6 @@ object LIcons {
     val Shorter = icon("shorter", "M12 3v6M12 15v6M9 6l3 3 3-3M9 18l3-3 3 3")
     val Wifi = icon("wifi", "M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01")
     val Hotspot = icon("hotspot", circle(12f, 12f, 2f), "M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5")
+    val Message = icon("message", "M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", "M8 8h8M8 12h5")
     val Search = icon("search", circle(11f, 11f, 7f), "M21 21l-4.3-4.3")
 }

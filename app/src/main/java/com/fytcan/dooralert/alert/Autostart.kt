@@ -35,7 +35,7 @@ object Autostart {
         if (com.fytcan.dooralert.CrashGuard.safeMode(c)) { log(c, "chế độ an toàn: không chạy dịch vụ"); return }
         val s = Graph.settings(c)
         if (s.alertEnabled.value && !DoorAlertService.running.value) DoorAlertService.start(c)
-        if (s.wantsMonitor || Graph.keys(c).map.value.isNotEmpty() || com.fytcan.dooralert.obd.ObdWidget.hasWidgets(c)) {
+        if (s.wantsMonitor || com.fytcan.dooralert.msg.MsgPrefs.get(c).enabled.value || Graph.keys(c).map.value.isNotEmpty() || com.fytcan.dooralert.obd.ObdWidget.hasWidgets(c)) {
             MonitorService.start(c)
         }
         // Nút micro nổi của trợ lý Xiaozhi.
