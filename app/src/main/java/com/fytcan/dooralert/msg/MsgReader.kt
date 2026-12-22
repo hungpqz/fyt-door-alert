@@ -44,6 +44,9 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
     private var tts: TextToSpeech? = null
     private var speaking: CompletableDeferred<End>? = null
 
+    /** App đã bị bấm tạm dừng hộ: chỉ cho phát lại khi không còn cảnh báo cửa / Xiaozhi / cuộc gọi. */
+    private val held = ArrayList<MediaController>()
+
     private enum class End { DONE, SKIPPED, INTERRUPTED }
 
     init {
@@ -86,6 +89,7 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
         if (active === this) active = null
         skip()
         job?.cancel()
+        resumeHeld()
         card.hide()
         runCatching { tts?.shutdown() }
         tts = null
@@ -120,13 +124,22 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
                 waitQuiet()
                 withSilence { MessageSpeech.phrase(n, prefs.mode)?.let { speak(n, it) } }
             }
+            while (held.isNotEmpty() && busy()) delay(500)
+            resumeHeld()
         }
     }
 
-    private fun busy(): Boolean {
+    /** Cảnh báo cửa đang kêu hoặc Xiaozhi đang nghe / nói. */
+    private fun mustYield(): Boolean {
         val asst = Assistant.session(ctx).state.value
-        return DoorAlertService.alerting.value || (asst != AsstState.Idle && asst !is AsstState.Error) ||
-            am.mode != AudioManager.MODE_NORMAL
+        return DoorAlertService.alerting.value || (asst != AsstState.Idle && asst !is AsstState.Error)
+    }
+
+    private fun busy() = mustYield() || am.mode != AudioManager.MODE_NORMAL
+
+    private fun resumeHeld() {
+        held.forEach { runCatching { it.transportControls.play() } }
+        held.clear()
     }
 
     /** Chờ tới 2 phút cho cảnh báo cửa / Xiaozhi / cuộc gọi xong. */
@@ -135,27 +148,27 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
         while (busy() && SystemClock.elapsedRealtime() < end) delay(500)
     }
 
-    /** Làm im mọi app khác trong lúc chạy [block], rồi trả lại như cũ. */
+    /** Làm im mọi app khác trong lúc chạy [block], rồi trả âm thanh lại ([resumeHeld] cho app bị dừng hộ phát tiếp). */
     private suspend fun withSilence(block: suspend () -> Unit) {
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(attrs())
             .setOnAudioFocusChangeListener { c ->
+                if (c == AudioManager.AUDIOFOCUS_LOSS) held.clear()   // người dùng vừa mở app nhạc khác: không phát lại app cũ
                 if (c == AudioManager.AUDIOFOCUS_LOSS || c == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) interrupt()
             }.build()
-        var paused: List<MediaController> = emptyList()
         try {
             val r = am.requestAudioFocus(req)
             if (r != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) Log.w(TAG, "Không giành được âm thanh ($r)")
             delay(SETTLE_MS)
             // App không chịu nhường: bấm tạm dừng hộ, đọc xong bấm phát lại.
-            paused = NowPlaying.playing(ctx).filter { it.packageName != ctx.packageName }
+            val paused = NowPlaying.playing(ctx).filter { it.packageName != ctx.packageName }
             paused.forEach { runCatching { it.transportControls.pause() } }
+            held += paused
             if (paused.isNotEmpty()) delay(250)
             block()
         } finally {
             card.hide()
             runCatching { am.abandonAudioFocusRequest(req) }
-            paused.forEach { runCatching { it.transportControls.play() } }
         }
     }
 
@@ -166,7 +179,7 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
 
     private suspend fun speak(n: LinkMessage.Note, say: String): End {
         val t = tts ?: return End.SKIPPED
-        if (DoorAlertService.alerting.value) return End.INTERRUPTED
+        if (mustYield()) return End.INTERRUPTED
         val done = CompletableDeferred<End>()
         speaking = done
         utterance = "msg${counter++}"
@@ -174,7 +187,8 @@ class MsgReader(private val ctx: Context, private val scope: CoroutineScope) {
         if (prefs.card) card.show(n, prefs.mode)
         if (t.speak(say, TextToSpeech.QUEUE_FLUSH, null, utterance) != TextToSpeech.SUCCESS) return End.SKIPPED
         val watch = scope.launch {
-            while (!DoorAlertService.alerting.value) delay(200)
+            // Xiaozhi ở chế độ "chỉ giảm nhỏ" không báo mất âm thanh hẳn nên phải tự theo dõi.
+            while (!mustYield()) delay(100)
             interrupt()
         }
         // Có bộ TTS không báo đọc xong: hết giờ thì coi như xong để không giữ im app khác mãi.
