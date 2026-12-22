@@ -51,7 +51,14 @@ import kotlinx.coroutines.delay
 /** Cài đặt riêng của màn HOME (mở bằng nút bánh răng trên thanh trạng thái). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LauncherSettingsScreen(go: (Screen) -> Unit) = SettingsHub(go, SettingsCat.MAIN)
+fun LauncherSettingsScreen(go: (Screen) -> Unit) {
+    // Mở thẳng một mục (vd. từ bảng Trợ giúp), không thì mục Màn chính.
+    val start = remember {
+        LauncherBus.settingsCat.value?.let { n -> SettingsCat.entries.firstOrNull { it.name == n } } ?: SettingsCat.MAIN
+    }
+    LaunchedEffect(Unit) { LauncherBus.settingsCat.value = null }
+    SettingsHub(go, start)
+}
 
 /** Màn HOME mặc định + mở launcher FYT gốc. */
 @Composable

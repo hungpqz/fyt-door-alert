@@ -99,6 +99,10 @@ object LauncherBus {
     val musicSearch = MutableStateFlow(false)
     /** Đang mở bảng hướng dẫn lệnh Xiaozhi (giữ nút micro). */
     val guide = MutableStateFlow(false)
+    /** Đang mở bảng Trợ giúp (trợ lý A.I + tính năng launcher). */
+    val help = MutableStateFlow(false)
+    /** Mở Cài đặt launcher ở mục này (tên SettingsCat), vd. từ bảng Trợ giúp. */
+    val settingsCat = MutableStateFlow<String?>(null)
     /** Yêu cầu hỏi địa chỉ Nhà / Công ty (id của SavedPlace). */
     val askPlace = MutableStateFlow<String?>(null)
     /** Yêu cầu chuyển màn (tên enum Screen), MainActivity đọc rồi đặt lại null. */

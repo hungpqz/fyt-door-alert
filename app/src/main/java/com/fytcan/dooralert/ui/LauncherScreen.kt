@@ -1,5 +1,10 @@
 package com.fytcan.dooralert.ui
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.fytcan.core.SwitchTarget
+import com.fytcan.dooralert.launcher.Switcher
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -318,7 +323,7 @@ private fun LauncherContent(go: (Screen) -> Unit) {
                     GaugesPanel(d, fuelPct, Modifier.weight(1f).fillMaxHeight())
                 } else if (hostApp) {
                     AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
-                        !LauncherBus.guide.collectAsState().value && !updatePromptOpen &&
+                        !LauncherBus.guide.collectAsState().value && !LauncherBus.help.collectAsState().value && !updatePromptOpen &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),
                         modifier = Modifier.weight(1f).fillMaxHeight())
@@ -349,6 +354,14 @@ private fun LauncherContent(go: (Screen) -> Unit) {
         // Giữ nút micro: bảng lệnh Xiaozhi (lớp phủ trong cửa sổ launcher).
         val guideOpen by LauncherBus.guide.collectAsState()
         if (guideOpen) XiaozhiGuideOverlay(onClose = { LauncherBus.guide.value = false })
+        // Bảng Trợ giúp (nút ? cạnh trợ lý A.I).
+        val helpOpen by LauncherBus.help.collectAsState()
+        if (helpOpen) HelpModal(
+            onClose = { LauncherBus.help.value = false },
+            go = go,
+            openDrawer = { drawer = true },
+            askHome = { askPlace = SavedPlace.HOME },
+        )
         // Tắt máy: bảng tổng kết chuyến đi, tự đóng sau 10 s, chạm để đóng sớm.
         val tripShown by TripMonitor.summary.collectAsState()
         tripShown?.let { TripSummaryModal(it, onClose = { TripMonitor.summary.value = null }) }
@@ -1094,6 +1107,139 @@ private fun DockBar(edit: Boolean, onAllApps: () -> Unit) {
     }
 }
 
+// ───────────────────────── Trợ giúp ─────────────────────────
+
+/** Một tính năng trong bảng Trợ giúp: giới thiệu ngắn + lối tắt. */
+private data class HelpItem(val icon: ImageVector, val tint: Color, val title: String, val text: String, val action: String, val run: () -> Unit)
+
+/**
+ * Bảng Trợ giúp: tab "Trợ lý A.I" (cách dùng + bảng lệnh mẫu) và tab "Tính năng launcher"
+ * (mỗi tính năng một dòng giới thiệu và nút lối tắt mở thẳng chỗ đó). Chạm ra ngoài hoặc Back để đóng.
+ */
+@Composable
+private fun HelpModal(onClose: () -> Unit, go: (Screen) -> Unit, openDrawer: () -> Unit, askHome: () -> Unit) {
+    val ctx = LocalContext.current
+    var tab by remember { mutableStateOf(0) }
+    BackHandler(onBack = onClose)
+    fun settings(cat: String) { onClose(); LauncherBus.settingsCat.value = cat; go(Screen.LauncherSettings) }
+    val items = listOf(
+        HelpItem(LIcons.Right, LCyan, "Chuyển nhanh khung giữa",
+            "Một phím xe xoay vòng YouTube Music → Maps → Radio → Đồng hồ ngay trong khung giữa. Trợ lý cũng chuyển được.",
+            "Thử chuyển") { onClose(); Switcher.next(ctx) },
+        HelpItem(LIcons.Music, Color(0xFFA78BFA), "Radio trực tuyến",
+            "VOV, VOH, đài tỉnh; chọn kênh ngay trong khung giữa. Nói \"mở VOV giao thông\" cũng được.",
+            "Mở Radio") { onClose(); Switcher.go(ctx, SwitchTarget.RADIO) },
+        HelpItem(LIcons.Speed, Color(0xFFFBBF24), "Bảng đồng hồ",
+            "Đồng hồ tốc độ và vòng tua lớn (OBD), thay cho khung nhạc.",
+            "Mở đồng hồ") { onClose(); Switcher.go(ctx, SwitchTarget.GAUGES) },
+        HelpItem(LIcons.Home, LOk, "Dẫn đường nhanh",
+            "Về nhà, Công ty, Cây xăng gần nhất: một chạm mở Google Maps. Giữ ô để đổi địa chỉ.",
+            "Đặt địa chỉ nhà") { onClose(); askHome() },
+        HelpItem(LIcons.Grid, Color(0xFFC084FC), "Ứng dụng & 4 app nhanh",
+            "Nút Ứng dụng mở tất cả app. 4 ô app nhanh: chạm để mở, giữ để đổi app.",
+            "Mở Ứng dụng") { onClose(); openDrawer() },
+        HelpItem(LIcons.Fuel, Color(0xFFF59E0B), "Chuyến đi & xăng",
+            "Nổ máy bắt đầu chuyến, tắt máy hiện tổng kết. \"Còn đi được\" theo mức tiêu hao tự học từ OBD.",
+            "Cài đặt xăng") { settings("MUSIC") },
+        HelpItem(LIcons.Moon, Color(0xFF93C5FD), "Màn tối",
+            "Màn đen chỉ còn đồng hồ, tự bật khi lâu không chạm (tùy chọn). Chạm để thoát.",
+            "Bật màn tối") { onClose(); LauncherBus.night.value = true },
+        HelpItem(LIcons.Warn, LBad, "Cảnh báo cửa",
+            "Cửa, cốp, capo mở thì hiện cảnh báo và bíp tới khi đóng; chạy nhanh thì bíp dồn.",
+            "Cài đặt cảnh báo") { settings("ALERT") },
+        HelpItem(LIcons.Right, Color(0xFF60A5FA), "Gán phím vô lăng",
+            "Gán phím xe cho trợ lý, chuyển nhanh, Radio, Wi-Fi, màn tối…",
+            "Gán phím") { onClose(); go(Screen.KeyMap) },
+        HelpItem(LIcons.Grid, Color(0xFF22D3EE), "Kho ứng dụng",
+            "Cài và cập nhật app cho màn (vd. Radio Việt) qua mạng, không cần USB.",
+            "Mở kho") { settings("STORE") },
+        HelpItem(LIcons.Gear, LLo, "Cập nhật & hệ thống",
+            "DoorAlert tự kiểm bản mới và hỏi cài khi xe đứng yên.",
+            "Mở cài đặt") { settings("SYSTEM") },
+    )
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC000000))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(1060.dp).heightIn(max = 620.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF10161D))
+                .border(1.dp, LEdge, RoundedCornerShape(24.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(LIcons.Help, null, tint = LCyan, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Trợ giúp", color = LHi, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(20.dp))
+                listOf("Trợ lý A.I", "Tính năng launcher").forEachIndexed { i, t ->
+                    Box(
+                        Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(if (tab == i) LCyan else LTile)
+                            .clickable { tab = i }.padding(horizontal = 18.dp, vertical = 9.dp),
+                    ) { Text(t, color = if (tab == i) LBg else LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(44.dp).clip(CircleShape).background(LTile).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                    Icon(LIcons.Plus, "Đóng", tint = LLo, modifier = Modifier.size(22.dp).rotate(45f))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            if (tab == 0) {
+                Text(
+                    "Chạm nút micro (hoặc phím vô lăng đã gán) rồi nói khi nghe tiếng \"ting\". Nhạc tự tạm dừng và phát lại khi trợ lý nói xong. " +
+                        "Nói tự nhiên, không cần đúng từng chữ. Vài câu mẫu:",
+                    color = LLo, fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                XiaozhiGuideList(light = true, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(LCyan)
+                        .clickable { onClose(); AssistantService.talk(ctx) }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        Text("Nói thử ngay", color = LBg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(LTile)
+                        .clickable { settings("XIAOZHI") }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        Text("Cài đặt trợ lý (micro, lệnh riêng)", color = LHi, fontSize = 15.sp)
+                    }
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { HelpCard(it, Modifier.weight(1f)) }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpCard(it: HelpItem, modifier: Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(16.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(it.tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(it.icon, null, tint = it.tint, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(it.title, color = LHi, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(it.text, color = LLo, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.clip(RoundedCornerShape(50)).background(LTile).border(1.dp, LEdge, RoundedCornerShape(50))
+            .clickable(onClick = it.run).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(it.action, color = LCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
 // ───────────────────────── Bố cục Gọn: cột phải (không có hàng dock) ─────────────────────────
 
 /**
@@ -1126,10 +1272,16 @@ private fun CompactSide(fuelPct: Double?, edit: Boolean, onAskPlace: (SavedPlace
                     Icon(LIcons.Mic, "Xiaozhi", tint = LBg, modifier = Modifier.size(32.dp))
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("Trợ lý Xiaozhi", color = LHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Chạm để nói · giữ để xem lệnh", color = LLo, fontSize = 12.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("Trợ lý A.I", color = LHi, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Chạm để nói · giữ xem lệnh", color = LLo, fontSize = 12.sp, maxLines = 1)
                 }
+                // Trợ giúp: lệnh trợ lý + giới thiệu tính năng launcher, có lối tắt.
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).background(LTile).border(1.dp, LEdge, CircleShape)
+                        .clickable { LauncherBus.help.value = true },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(LIcons.Help, "Trợ giúp", tint = LHi, modifier = Modifier.size(24.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NetPill(LIcons.Wifi, "Dùng Wi-Fi", NetControl::wifiOn, Modifier.weight(1f)) { NetControl.setWifi(ctx, !NetControl.wifiOn(ctx)) }
