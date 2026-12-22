@@ -57,6 +57,7 @@ fun LauncherSettingsScreen(go: (Screen) -> Unit) = SettingsHub(go, SettingsCat.M
 @Composable
 internal fun HomeSection() {
     val ctx = LocalContext.current
+    LayoutChooser()
     var isDefault by remember { mutableStateOf(Apps.isDefaultHome(ctx)) }
     LaunchedEffect(Unit) { while (true) { isDefault = Apps.isDefaultHome(ctx); delay(2_000) } }
     if (isDefault) {
@@ -241,4 +242,31 @@ private fun FuelLearnSection() {
         OutlinedButton(onClick = { com.fytcan.dooralert.launcher.FuelLearn.reset(ctx); msg = "Đã xóa, học lại từ đầu." }) { Text("Học lại") }
     }
     msg?.let { Text(it, fontSize = 13.sp) }
+}
+
+
+/** Chọn bố cục màn chính: Cổ điển (có hàng dock) hoặc Gọn (khung giữa cao hơn). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LayoutChooser() {
+    val ctx = LocalContext.current
+    val prefs = LauncherPrefs.get(ctx)
+    val layout by prefs.layout.collectAsState()
+    Text("Bố cục màn chính", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        androidx.compose.material3.FilterChip(
+            selected = layout == LauncherPrefs.LAYOUT_CLASSIC, onClick = { prefs.setLayout(LauncherPrefs.LAYOUT_CLASSIC) },
+            label = { Text("Cổ điển: có hàng dock dưới") },
+        )
+        androidx.compose.material3.FilterChip(
+            selected = layout == LauncherPrefs.LAYOUT_COMPACT, onClick = { prefs.setLayout(LauncherPrefs.LAYOUT_COMPACT) },
+            label = { Text("Gọn: khung giữa cao hơn") },
+        )
+    }
+    Text(
+        if (layout == LauncherPrefs.LAYOUT_COMPACT)
+            "Gọn: bỏ hàng dock, YouTube Music / khung giữa cao hơn. Cột phải: trợ lý Xiaozhi, Wi-Fi, dẫn đường, 4 app nhanh (giữ để đổi), chuyến đi."
+        else "Cổ điển: hàng dock 4 + Xiaozhi + 4 ở dưới cùng.",
+        fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
+    )
 }
