@@ -314,7 +314,7 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
             val carW = 270.dp
             val sideMin = if (compact) 340.dp else 330.dp
-            val centerW = minOf(maxWidth - carW - sideMin - 32.dp, maxHeight * 0.96f)
+            val centerW = minOf(maxWidth - carW - sideMin - 32.dp, maxHeight - 4.dp)
             val sideW = maxWidth - carW - centerW - 32.dp
             Row(
                 Modifier.fillMaxSize(),

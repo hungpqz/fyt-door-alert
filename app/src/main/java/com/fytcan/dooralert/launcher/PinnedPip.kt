@@ -210,13 +210,28 @@ object PinnedPip {
      */
     fun request(ctx: Context, pkg: String, rect: Rect) {
         if (!available) return
+        lastRequest = pkg to Rect(rect)
         job?.cancel()
         job = scope.launch { show(ctx.applicationContext, pkg, rect) }
+    }
+
+    /** Lần mở gần nhất (app + khung), để mở lại khi firmware báo app trong ngăn bị tắt. */
+    private var lastRequest: Pair<String, Rect>? = null
+
+    /**
+     * Firmware phát "com.lsec.pipdie" khi app trong ngăn ghim chết. Launcher gốc (launcher17) mở lại app
+     * vào ngăn; DoorAlert làm giống vậy, chỉ khi màn chính đang hiện và ngăn đang dùng (chưa hide()).
+     */
+    fun onPipDied(ctx: Context) {
+        val (pkg, rect) = lastRequest ?: return
+        Log.i(TAG, "PiP ghim: firmware báo app chết, mở lại $pkg")
+        request(ctx, pkg, rect)
     }
 
     /** Ẩn ngăn ghim (cũng dọn cửa sổ YouTube Music do launcher gốc để lại). */
     fun hide() {
         if (!available) return
+        lastRequest = null
         job?.cancel()
         runCatching {
             val am = ActivityManager::class.java.getMethod("getService").invoke(null)!!

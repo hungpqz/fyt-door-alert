@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         // Mở app cũng là một cơ hội để (khởi động lại) service.
         Autostart.ensure(this, "mở app")
         Autostart.applyRecents(this, false)
+        keepStableFrame()
         setContent {
             MaterialTheme {
                 val back: () -> Unit = {
@@ -159,6 +160,35 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         runCatching { Widgets.host(this).startListening() }
+        // Chỉ khi màn chính đang hiện (giống launcher gốc): app trong ngăn ghim chết thì mở lại.
+        if (com.fytcan.dooralert.launcher.PinnedPip.available) runCatching {
+            registerReceiver(pipDied, android.content.IntentFilter("com.lsec.pipdie"))
+        }
+    }
+
+    /**
+     * Học theo launcher gốc (launcher17 đặt LAYOUT_FULLSCREEN | LAYOUT_HIDE_NAVIGATION cho cả giao diện):
+     * vẽ trải kín màn và tự chừa đúng phần thanh hệ thống theo "stable insets". App trong ngăn ghim
+     * (vd. YouTube Music xem video toàn màn hình) có ẩn thanh trạng thái thì khung DoorAlert vẫn giữ
+     * nguyên cỡ: tỉ lệ, ô giữa và pip_rect không đổi, app không bị mở lại vào khung to hơn.
+     */
+    @Suppress("DEPRECATION")
+    private fun keepStableFrame() {
+        val decor = window.decorView
+        decor.systemUiVisibility = decor.systemUiVisibility or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        findViewById<android.view.View>(android.R.id.content).setOnApplyWindowInsetsListener { v, ins ->
+            v.setPadding(ins.stableInsetLeft, ins.stableInsetTop, ins.stableInsetRight, ins.stableInsetBottom)
+            ins
+        }
+    }
+
+    private val pipDied = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            com.fytcan.dooralert.launcher.PinnedPip.onPipDied(applicationContext)
+        }
     }
 
     override fun onResume() {
@@ -176,6 +206,7 @@ class MainActivity : ComponentActivity() {
     /** Rời app: ẩn khỏi danh sách gần đây để nút "Xóa hết" không đụng tới DoorAlert. */
     override fun onStop() {
         super.onStop()
+        runCatching { unregisterReceiver(pipDied) }
         com.fytcan.dooralert.launcher.Switcher.onAppHidden()
         runCatching { Widgets.host(this).stopListening() }
         if (Graph.settings(this).hideFromRecents) Autostart.applyRecents(this, true)
