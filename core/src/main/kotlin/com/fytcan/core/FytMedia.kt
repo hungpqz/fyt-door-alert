@@ -1,0 +1,46 @@
+package com.fytcan.core
+
+/**
+ * Nguồn phát của màn FYT, radio FM/AM và nhạc Bluetooth: CHỈ ĐỌC qua update của com.syu.ms.
+ * Mã theo launcher gốc (launcher17: FinalMain / FinalRadio / FinalBt, Launcher.refreshMain / refreshRadioFreq / refreshBtInfo).
+ */
+object FytMedia {
+    /** Module 0 (main), mã 0 = app/nguồn đang chạy. */
+    const val MODULE_MAIN = 0
+    const val U_APP_ID = 0
+    const val SRC_RADIO = 1
+    const val SRC_BTAV = 3
+    const val SRC_PLAYER = 8
+
+    /** Module 1 (radio): 0 = băng, 1 = tần số (FM: MHz × 100, AM: kHz). */
+    const val MODULE_RADIO = 1
+    const val U_BAND = 0
+    const val U_FREQ = 1
+
+    /** Module 2 (Bluetooth): tên bài, ca sĩ (strs), trạng thái phát (ints, 1 = đang phát). */
+    const val MODULE_BT = 2
+    const val U_BT_TITLE = 0
+    const val U_BT_ARTIST = 1
+    const val U_BT_STATE = 13
+
+    val keys: List<CanKey> = listOf(
+        CanKey(MODULE_MAIN, U_APP_ID),
+        CanKey(MODULE_RADIO, U_BAND), CanKey(MODULE_RADIO, U_FREQ),
+        CanKey(MODULE_BT, U_BT_TITLE), CanKey(MODULE_BT, U_BT_ARTIST), CanKey(MODULE_BT, U_BT_STATE),
+    )
+
+    /** Tần số → chữ hiện: FM "99.9 MHz", AM "610 kHz". Như launcher gốc: > 5000 là FM. */
+    fun freqText(raw: Int): Pair<String, String> =
+        if (raw > 5000) {
+            val mhz = raw / 100.0
+            val s = if (raw % 10 == 0) "%.1f".format(java.util.Locale.US, mhz) else "%.2f".format(java.util.Locale.US, mhz)
+            "FM" to "$s MHz"
+        } else "AM" to "$raw kHz"
+
+    /** Số byte → "850 MB" / "1,2 GB" (kiểu Việt). */
+    fun bytesText(b: Long): String = when {
+        b < 1_000_000L -> "%d KB".format(b / 1000)
+        b < 1_000_000_000L -> "%d MB".format(b / 1_000_000)
+        else -> "%.1f GB".format(java.util.Locale.US, b / 1e9).replace('.', ',')
+    }
+}

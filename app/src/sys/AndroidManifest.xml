@@ -16,4 +16,6 @@
     <uses-permission android:name="android.permission.NETWORK_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- Kho ứng dụng (người dùng duyệt 2026-12-21): cài app trong danh sách không cần bấm xác nhận. -->
     <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:ignore="ProtectedPermissions" />
+    <!-- Dung lượng 4G/SIM đã dùng trong tháng (launcher/FytSources, duyệt 2026-12-29). -->
+    <uses-permission android:name="android.permission.READ_NETWORK_USAGE_HISTORY" tools:ignore="ProtectedPermissions" />
 </manifest>

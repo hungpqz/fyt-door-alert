@@ -131,7 +131,9 @@ object CarTools {
         val customText = if (config.custom.isEmpty()) "" else
             " User-defined commands (phrase -> app): " + config.custom.joinToString("; ") { "'${it.phrase}' -> ${it.appLabel}" } + "."
         add(tool(OPEN_APP,
-            "Open an app installed on the car screen by its name ('mở app ...', 'mở camera', 'mở radio').$customText",
+            "Open an app installed on the car screen by its name ('mở app ...', 'mở camera', 'mở radio'). " +
+                "Also the head unit's own apps: 'camera 360', 'camera hành trình' (DVR), 'áp suất lốp' (TPMS), 'chỉnh âm thanh' (EQ), " +
+                "'radio FM' (the car's FM/AM tuner), 'nhạc Bluetooth' (phone music over Bluetooth).$customText",
             props = mapOf("name" to str("App name or the user's phrase")), required = listOf("name")))
         add(tool(CAR_STATUS,
             "Read car status from the CAN box / OBD2 (read-only): open doors, battery voltage, speed, engine temperature.",

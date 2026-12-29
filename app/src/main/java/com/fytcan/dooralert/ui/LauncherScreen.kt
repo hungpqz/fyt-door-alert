@@ -275,7 +275,15 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
     val compact = prefs.layout.collectAsState().value == LauncherPrefs.LAYOUT_COMPACT
     val gaugesPanel = PinnedPip.available && panelApp == LauncherPrefs.PANEL_GAUGES
     val radioPanel = panelApp == LauncherPrefs.PANEL_RADIO
-    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel
+    // Như launcher gốc: màn FYT đang ở nguồn Bluetooth / Radio FM thì chỗ khung nhạc hiện nguồn đó.
+    LaunchedEffect(Unit) { com.fytcan.dooralert.launcher.FytSources.start(ctx) }
+    val fytSrc by com.fytcan.dooralert.launcher.FytSources.source.collectAsState()
+    val musicSlot = panelApp == PinnedPip.YT_MUSIC || panelApp == LauncherPrefs.PANEL_NOW_PLAYING ||
+        (!PinnedPip.available && !radioPanel)
+    val btPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_BTAV
+    val fmPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO
+    val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel &&
+        !btPanel && !fmPanel
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
     LaunchedEffect(hostApp) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
@@ -321,7 +329,11 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 CarCard(d, Modifier.width(carW).fillMaxHeight())
-                if (radioPanel) {
+                if (btPanel) {
+                    BtMusicPanel(Modifier.width(centerW).fillMaxHeight())
+                } else if (fmPanel) {
+                    FmRadioPanel(Modifier.width(centerW).fillMaxHeight())
+                } else if (radioPanel) {
                     RadioPanel(
                         onClose = if (PinnedPip.available) null
                         else ({ prefs.setPanelApp(LauncherPrefs.PANEL_NOW_PLAYING) }),
@@ -408,6 +420,7 @@ internal fun StatusBar(
         FuelChip(fuelPct, d.fuel?.stale == true)
         ValueChip(LIcons.Battery, LSky, d.voltage, "%.1f", "V",
             color = d.voltage?.let { if (Dashboard.voltLevel(it.value) == 1) LHi else LBad })
+        MobileDataChip()
         Spacer(Modifier.weight(1f))
         Column(
             horizontalAlignment = Alignment.End,

@@ -294,6 +294,13 @@ class CarToolExecutor(private val ctx: Context) {
     }
 
     private fun openApp(name: String): ToolResult {
+        // App riêng của màn FYT (camera 360, camera hành trình, áp suất lốp, EQ, radio FM, nhạc Bluetooth).
+        com.fytcan.core.assistant.FytApps.match(name)?.let { a ->
+            for (pkg in a.packages) if (installed(pkg) &&
+                com.fytcan.dooralert.launcher.FytSources.open(ctx, pkg, a.activity.takeIf { pkg == a.packages.first() })
+            ) return ToolResult("Đã mở ${a.labelVi}.")
+            if (a.packages.none { installed(it) }) return ToolResult("Màn này không có ${a.labelVi}.", true)
+        }
         val m = AppMatcher.find(name, prefs.custom.value, installedApps())
             ?: return ToolResult("Không tìm thấy app nào tên \"$name\" trên màn.", true)
         val i = ctx.packageManager.getLaunchIntentForPackage(m.packageName)
