@@ -25,6 +25,7 @@ object Music {
 
     /** Phát theo từ khóa trong YouTube Music (cách trợ lý giọng nói chuẩn của Android), không được thì mở trang tìm. */
     fun playQuery(ctx: Context, q: String): String? {
+        MusicSource.youtube()
         val play = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setPackage(Dock.YT_MUSIC)
             .putExtra(SearchManager.QUERY, q).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
         if (start(ctx, play)) return "Đã mở YouTube Music và phát \"$q\"."
@@ -35,6 +36,7 @@ object Music {
 
     /** Mở playlist/album bằng link trong YouTube Music rồi gửi lệnh "phát" (app có thể chỉ mở trang playlist). */
     fun playUrl(ctx: Context, url: String): Boolean {
+        MusicSource.youtube()
         if (!start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(Dock.YT_MUSIC))) return false
         main.postDelayed({ if (NowPlaying.track.value?.playing != true) control(ctx, "play") }, 3_000)
         return true

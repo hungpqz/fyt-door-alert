@@ -88,3 +88,32 @@ object FytMedia {
         else -> "%.1f GB".format(java.util.Locale.US, b / 1e9).replace('.', ',')
     }
 }
+
+/**
+ * Nguồn nhạc của ô giữa màn chính: YouTube Music (app trong ngăn ghim) hoặc nguồn của màn FYT
+ * (nhạc Bluetooth, nhạc USB, radio FM). Chỉ một nguồn phát: chọn nguồn FYT thì tạm dừng YouTube Music,
+ * ngăn ghim không mở lại YouTube Music (nó tự phát, giành lại loa).
+ */
+enum class MusicKind { YT, BT, USB, FM }
+
+object MusicSlot {
+    const val BT_PKG = "com.syu.bt"
+    const val RADIO_PKG = "com.syu.radio"
+    const val USB_PKG = "com.syu.music"
+
+    /** Màn FYT đổi nguồn: theo luôn (null = giữ nguyên, ví dụ nguồn app ngoài / điện thoại khi đang gọi). */
+    fun fromFyt(src: Int?): MusicKind? = when (src) {
+        FytMedia.SRC_BTAV -> MusicKind.BT
+        FytMedia.SRC_PLAYER -> MusicKind.USB
+        FytMedia.SRC_RADIO -> MusicKind.FM
+        else -> null
+    }
+
+    /** Bấm biểu tượng app FYT ở dock: thay vì mở app toàn màn, chọn nguồn đó cho ô giữa. */
+    fun forPackage(pkg: String?): MusicKind? = when (pkg) {
+        BT_PKG -> MusicKind.BT
+        RADIO_PKG -> MusicKind.FM
+        USB_PKG -> MusicKind.USB
+        else -> null
+    }
+}

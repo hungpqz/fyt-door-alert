@@ -124,6 +124,23 @@ internal fun BtMusicPanel(modifier: Modifier) {
             RoundCtrl(if (playing) LIcons.Pause else LIcons.Play, true) { FytSources.btKey(ctx, "toggle") }
             RoundCtrl(LIcons.Next, false) { FytSources.btKey(ctx, "next") }
         }
+        BackToYoutube()
+    }
+}
+
+/** Về YouTube Music trong ô giữa (khi đang nghe nhạc Bluetooth / USB / FM). */
+@Composable
+internal fun BackToYoutube() {
+    val ctx = LocalContext.current
+    Spacer(Modifier.height(18.dp))
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, LEdge, RoundedCornerShape(14.dp))
+            .clickable { com.fytcan.dooralert.launcher.MusicSource.backToYoutube(ctx) }.padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(LIcons.Music, null, tint = LLo, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Về YouTube Music", color = LHi, fontSize = 14.sp)
     }
 }
 
@@ -157,6 +174,7 @@ internal fun UsbMusicPanel(modifier: Modifier) {
             RoundCtrl(if (playing == false) LIcons.Play else LIcons.Pause, true) { FytSources.usbKey(ctx, "toggle") }
             RoundCtrl(LIcons.Next, false) { FytSources.usbKey(ctx, "next") }
         }
+        BackToYoutube()
     }
 }
 
@@ -185,6 +203,7 @@ internal fun FmRadioPanel(modifier: Modifier) {
         }
         Spacer(Modifier.height(14.dp))
         Text("◀ ▶ kênh đã lưu · ⏸ tắt radio · chạm tần số để mở app radio", color = LLo, fontSize = 13.sp)
+        if (com.fytcan.dooralert.launcher.MusicSource.kind.collectAsState().value == com.fytcan.core.MusicKind.FM) BackToYoutube()
     }
 }
 

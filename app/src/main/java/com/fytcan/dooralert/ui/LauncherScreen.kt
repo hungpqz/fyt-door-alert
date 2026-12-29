@@ -280,11 +280,20 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
     val fytSrc by com.fytcan.dooralert.launcher.FytSources.source.collectAsState()
     val musicSlot = panelApp == PinnedPip.YT_MUSIC || panelApp == LauncherPrefs.PANEL_NOW_PLAYING ||
         (!PinnedPip.available && !radioPanel)
-    val btPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_BTAV
-    val fmPanel = (musicSlot || radioPanel) && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO
-    val usbPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_PLAYER
+    // Nguồn nhạc ô giữa (MusicSource): YouTube Music, hoặc nhạc Bluetooth / USB / FM của màn FYT.
+    val music by com.fytcan.dooralert.launcher.MusicSource.kind.collectAsState()
+    val ytTrack by NowPlaying.track.collectAsState()
+    LaunchedEffect(ytTrack?.pkg, ytTrack?.playing) {
+        if (ytTrack?.pkg == Dock.YT_MUSIC && ytTrack?.playing == true) com.fytcan.dooralert.launcher.MusicSource.youtube()
+    }
+    val btPanel = musicSlot && music == com.fytcan.core.MusicKind.BT
+    val fmPanel = (musicSlot && music == com.fytcan.core.MusicKind.FM) || (radioPanel && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO)
+    // Nhạc USB chạy trong ngăn ghim như YouTube Music (bản hệ thống, ô giữa là YT Music); còn lại dùng khung riêng.
+    val usbInPane = musicSlot && music == com.fytcan.core.MusicKind.USB && PinnedPip.available && panelApp == PinnedPip.YT_MUSIC
+    val usbPanel = musicSlot && music == com.fytcan.core.MusicKind.USB && !usbInPane
     val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel &&
         !btPanel && !fmPanel && !usbPanel
+    val hostPkg = if (usbInPane) com.fytcan.core.MusicSlot.USB_PKG else panelApp
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
     LaunchedEffect(hostApp) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
@@ -345,7 +354,7 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
                 } else if (gaugesPanel) {
                     GaugesPanel(d, fuelPct, Modifier.width(centerW).fillMaxHeight())
                 } else if (hostApp) {
-                    AppPanel(panelApp, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
+                    AppPanel(hostPkg, show = !night && !drawer && !edit && askPlace == null && !musicSearch &&
                         !LauncherBus.guide.collectAsState().value && !LauncherBus.help.collectAsState().value && !updatePromptOpen &&
                         TripMonitor.summary.collectAsState().value == null &&
                         !(fuelPct != null && fuel.warning && !fuel.dismissed),

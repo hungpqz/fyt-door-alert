@@ -51,4 +51,25 @@ class FytMediaTest {
         org.junit.Assert.assertEquals(com.fytcan.core.assistant.FytApps.USB_MUSIC, com.fytcan.core.assistant.FytApps.match("nghe nhạc offline")?.id)
         org.junit.Assert.assertEquals("bt_music", com.fytcan.core.assistant.FytApps.match("nhạc bluetooth")?.id)
     }
+
+    @Test fun nguonOGiua() {
+        assertEquals(MusicKind.BT, MusicSlot.fromFyt(FytMedia.SRC_BTAV))
+        assertEquals(MusicKind.USB, MusicSlot.fromFyt(FytMedia.SRC_PLAYER))
+        assertEquals(MusicKind.FM, MusicSlot.fromFyt(FytMedia.SRC_RADIO))
+        assertNull(MusicSlot.fromFyt(FytMedia.SRC_THIRD_PLAYER))
+        assertNull(MusicSlot.fromFyt(FytMedia.SRC_BTPHONE))
+        assertEquals(MusicKind.BT, MusicSlot.forPackage("com.syu.bt"))
+        assertNull(MusicSlot.forPackage("com.google.android.youtube"))
+    }
+
+    @Test fun dockMacDinhMoi() {
+        assertEquals(listOf(Dock.MAPS, Dock.YOUTUBE, "com.syu.bt", "com.syu.radio"),
+            Dock.DEFAULT.take(4).map { (it as DockSlot.App).packages.first() })
+        // Dock cũ chưa sửa → mặc định mới; dock đã sửa giữ nguyên.
+        val d = Dock.DEFAULT
+        val old = Dock.encode(listOf(d[0], d[4], d[2], d[3], d[1]) + d.drop(5))
+        assertEquals(Dock.DEFAULT, Dock.decode(old))
+        val mine = Dock.encode(listOf(d[4], d[0]) + d.drop(2))
+        assertEquals(Dock.YT_MUSIC, (Dock.decode(mine)[0] as DockSlot.App).packages.first())
+    }
 }

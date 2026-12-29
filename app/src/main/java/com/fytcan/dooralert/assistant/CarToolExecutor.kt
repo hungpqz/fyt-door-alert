@@ -318,32 +318,21 @@ class CarToolExecutor(private val ctx: Context) {
         return ToolResult("Máy chưa cài YouTube.", true)
     }
 
-    /**
-     * Nhạc USB: mở trình nhạc FYT (tự chuyển nguồn, thường phát tiếp bài cũ), chưa phát thì bấm phát,
-     * rồi về màn chính để khung nhạc USB hiện bài. Chỉ intent, không gửi lệnh com.syu.ms.
-     */
-    private fun usbMusic(): ToolResult {
-        if (!installed("com.syu.music")) return ToolResult("Màn này không có trình nhạc USB.", true)
-        com.fytcan.dooralert.launcher.RadioPlayer.stop(ctx)
-        val src = com.fytcan.dooralert.launcher.FytSources
-        src.start(ctx)
-        if (!src.openUsb(ctx)) return ToolResult("Không mở được trình nhạc USB.", true)
-        airScope.launch {
-            // Chờ app nhạc chuyển nguồn; vẫn chưa phát thì bấm phát một lần.
-            kotlinx.coroutines.withTimeoutOrNull(4_000) { src.source.first { it == com.fytcan.core.FytMedia.SRC_PLAYER } }
-            kotlinx.coroutines.delay(1_500)
-            // Chỉ bấm khi app báo rõ là đang dừng (không báo gì thì app thường tự phát tiếp; bấm sẽ thành tạm dừng).
-            if (src.usbPlaying.value == false) src.usbKey(ctx, "toggle")
-            kotlinx.coroutines.delay(800)
-            Nav.showHome(ctx)
-        }
-        return ToolResult("Đang mở nhạc USB.")
-    }
-
     private fun openApp(name: String): ToolResult {
         // App riêng của màn FYT (camera 360, camera hành trình, áp suất lốp, EQ, radio FM, nhạc Bluetooth).
         com.fytcan.core.assistant.FytApps.match(name)?.let { a ->
-            if (a.id == com.fytcan.core.assistant.FytApps.USB_MUSIC) return usbMusic()
+            // Nhạc USB / Bluetooth / radio FM: chọn nguồn cho ô giữa màn chính (không mở app toàn màn rồi bị YT Music giành lại).
+            val kind = when (a.id) {
+                com.fytcan.core.assistant.FytApps.USB_MUSIC -> com.fytcan.core.MusicKind.USB
+                "bt_music" -> com.fytcan.core.MusicKind.BT
+                "radio_fm" -> com.fytcan.core.MusicKind.FM
+                else -> null
+            }
+            if (kind != null) {
+                if (a.packages.none { installed(it) }) return ToolResult("Màn này không có ${a.labelVi}.", true)
+                com.fytcan.dooralert.launcher.MusicSource.select(ctx, kind)
+                return ToolResult("Đã mở ${a.labelVi}.")
+            }
             for (pkg in a.packages) if (installed(pkg) &&
                 com.fytcan.dooralert.launcher.FytSources.open(ctx, pkg, a.activity.takeIf { pkg == a.packages.first() })
             ) return ToolResult("Đã mở ${a.labelVi}.")

@@ -97,22 +97,28 @@ object Dock {
     const val YT_MUSIC = "com.google.android.apps.youtube.music"
     const val YOUTUBE = "com.google.android.youtube"
 
-    /** Mặc định theo bản nháp đã duyệt: Maps, YT Music, Điện thoại, Radio | YouTube, Camera, Cài đặt màn, Tất cả app. */
+    /**
+     * Mặc định (2026-12-29): 4 ô đầu (cũng là 4 app nhanh của bố cục Gọn) = Maps, YouTube, Bluetooth, Radio;
+     * rồi YouTube Music, Camera, Cài đặt màn, Tất cả app. YouTube Music đã ở ô giữa nên không cần ô nhanh.
+     */
     val DEFAULT: List<DockSlot> = listOf(
         DockSlot.App(listOf(MAPS)),
-        DockSlot.App(listOf(YT_MUSIC)),
+        DockSlot.App(listOf(YOUTUBE)),
         DockSlot.App(listOf("com.syu.bt", "com.syu.btphone", "com.android.dialer")),
         DockSlot.App(listOf("com.syu.radio")),
-        DockSlot.App(listOf(YOUTUBE)),
+        DockSlot.App(listOf(YT_MUSIC)),
         DockSlot.App(listOf("com.syu.camera360", "com.syu.dvr", "com.syu.camera", "com.android.camera2")),
         DockSlot.App(listOf("com.syu.settings", "com.android.settings")),
         DockSlot.AllApps,
     )
 
+    /** Mặc định cũ (trước 2026-12-29): ai chưa sửa dock thì đổi sang mặc định mới. */
+    private val OLD_DEFAULT: List<DockSlot> = listOf(DEFAULT[0], DEFAULT[4], DEFAULT[2], DEFAULT[3], DEFAULT[1]) + DEFAULT.drop(5)
+
     fun encode(slots: List<DockSlot>): String = slots.joinToString(";") { it.encode() }
 
     fun decode(s: String?): List<DockSlot> {
-        if (s == null) return DEFAULT
+        if (s == null || s == encode(OLD_DEFAULT)) return DEFAULT
         val parts = s.split(';').map { DockSlot.parse(it) }
         return List(SIZE) { parts.getOrElse(it) { DockSlot.Empty } }
     }

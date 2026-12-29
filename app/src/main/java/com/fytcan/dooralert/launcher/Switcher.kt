@@ -43,6 +43,7 @@ object Switcher {
         if (panelMode(ctx) && t != SwitchTarget.HOME) {
             // Đổi nội dung khung giữa rồi về màn chính.
             panelValue(t)?.let { LauncherPrefs.get(ctx).setPanelApp(it) }
+            if (t == SwitchTarget.MUSIC) MusicSource.youtube()
             go(ctx, SwitchTarget.HOME)
             return
         }
@@ -63,7 +64,7 @@ object Switcher {
             }
             SwitchTarget.GAUGES -> { LauncherBus.night.value = false; LauncherBus.goto.value = "Dashboard"; Nav.showHome(ctx) }
             SwitchTarget.MAPS -> Apps.launch(ctx, Dock.MAPS)
-            SwitchTarget.MUSIC -> Apps.launch(ctx, Dock.YT_MUSIC)
+            SwitchTarget.MUSIC -> { MusicSource.youtube(); Apps.launch(ctx, Dock.YT_MUSIC) }
         }
     }
 

@@ -64,7 +64,10 @@ object FytSources {
         scope.launch {
             src.events.collect { e ->
                 when (e.module) {
-                    FytMedia.MODULE_MAIN -> if (e.code == FytMedia.U_APP_ID) e.ints.firstOrNull()?.let { _source.value = it }
+                    FytMedia.MODULE_MAIN -> if (e.code == FytMedia.U_APP_ID) e.ints.firstOrNull()?.let {
+                        _source.value = it
+                        scope.launch(Dispatchers.Main) { MusicSource.follow(app, it) }
+                    }
                     FytMedia.MODULE_RADIO -> if (e.code == FytMedia.U_FREQ) e.ints.firstOrNull()?.let { _freq.value = it }
                     FytMedia.MODULE_BT -> when (e.code) {
                         FytMedia.U_BT_TITLE -> {

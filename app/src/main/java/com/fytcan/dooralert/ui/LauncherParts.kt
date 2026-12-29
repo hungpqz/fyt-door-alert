@@ -451,6 +451,9 @@ internal fun DockItem(slot: DockSlot, edit: Boolean, onAllApps: () -> Unit, onEd
                 when {
                     edit -> onEdit()
                     slot is DockSlot.AllApps -> onAllApps()
+                    // Bluetooth / Radio / nhạc USB của FYT: chọn nguồn cho ô giữa thay vì mở app toàn màn.
+                    pkg != null && com.fytcan.core.MusicSlot.forPackage(pkg) != null ->
+                        com.fytcan.dooralert.launcher.MusicSource.select(ctx, com.fytcan.core.MusicSlot.forPackage(pkg)!!)
                     pkg != null -> Apps.launch(ctx, pkg)
                     else -> onEdit()
                 }
