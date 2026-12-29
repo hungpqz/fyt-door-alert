@@ -178,6 +178,14 @@
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
 
+        <!-- Trình nhạc USB của FYT báo bài đang phát cho launcher (như launcher gốc). Chỉ cập nhật chữ trên khung nhạc. -->
+        <service
+            android:name=".launcher.UsbMusicService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.fyt.launcher.music" />
+            </intent-filter>
+        </service>
         <service
             android:name=".alert.WatchdogJob"
             android:exported="false"

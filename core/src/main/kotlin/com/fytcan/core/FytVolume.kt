@@ -41,6 +41,14 @@ object FytVolume {
 
     fun percentOf(level: Int, max: Int): Int = Math.round(level * 100.0 / max.coerceAtLeast(1)).toInt().coerceIn(0, 100)
 
+    /** Số nấc mỗi lần trợ lý tăng/giảm (cài đặt, mặc định 2). */
+    const val DEFAULT_STEP = 2
+    fun clampStep(v: Int) = v.coerceIn(1, 5)
+
+    /** Mức đích từ lệnh "đặt âm lượng": [value] là mức (0..max) hoặc % . */
+    fun setTarget(value: Int, percent: Boolean, max: Int): Int =
+        if (percent) levelOf(value, max) else value.coerceIn(0, max.coerceAtLeast(1))
+
     /** Mức đích sau khi đổi [steps] nấc. */
     fun target(current: Int, steps: Int, max: Int): Int = (current + steps).coerceIn(0, max)
 }

@@ -45,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import com.fytcan.core.FytVolume
 
 /**
@@ -74,8 +75,11 @@ class CarToolExecutor(private val ctx: Context) {
                     ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Đã mở ô nhập địa chỉ trên màn, hoặc nói 'lưu địa chỉ ${cmd.place.labelVi.lowercase()} là ...'.", true)
                 } else navigate(manual, "${cmd.place.labelVi} ($manual)")
             }
-            is CarCommand.SetVolume -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.set(ctx, FytVolume.levelOf(cmd.percent, it)) }
-            is CarCommand.ChangeVolume -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.change(ctx, FytVolume.stepsOf(cmd.deltaPercent, it)) }
+            is CarCommand.SetVolume -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.set(ctx, FytVolume.setTarget(cmd.value, cmd.percent, it)) }
+            is CarCommand.ChangeVolume -> fytVolume {
+                val vc = com.fytcan.dooralert.bridge.VolumeControl
+                vc.change(ctx, cmd.times * vc.step(ctx))
+            }
             is CarCommand.OpenYoutube -> youtube(cmd.query)
             is CarCommand.OpenApp -> openApp(cmd.name)
             is CarCommand.CarStatus -> ToolResult(carStatus())
@@ -314,9 +318,32 @@ class CarToolExecutor(private val ctx: Context) {
         return ToolResult("Máy chưa cài YouTube.", true)
     }
 
+    /**
+     * Nhạc USB: mở trình nhạc FYT (tự chuyển nguồn, thường phát tiếp bài cũ), chưa phát thì bấm phát,
+     * rồi về màn chính để khung nhạc USB hiện bài. Chỉ intent, không gửi lệnh com.syu.ms.
+     */
+    private fun usbMusic(): ToolResult {
+        if (!installed("com.syu.music")) return ToolResult("Màn này không có trình nhạc USB.", true)
+        com.fytcan.dooralert.launcher.RadioPlayer.stop(ctx)
+        val src = com.fytcan.dooralert.launcher.FytSources
+        src.start(ctx)
+        if (!src.openUsb(ctx)) return ToolResult("Không mở được trình nhạc USB.", true)
+        airScope.launch {
+            // Chờ app nhạc chuyển nguồn; vẫn chưa phát thì bấm phát một lần.
+            kotlinx.coroutines.withTimeoutOrNull(4_000) { src.source.first { it == com.fytcan.core.FytMedia.SRC_PLAYER } }
+            kotlinx.coroutines.delay(1_500)
+            // Chỉ bấm khi app báo rõ là đang dừng (không báo gì thì app thường tự phát tiếp; bấm sẽ thành tạm dừng).
+            if (src.usbPlaying.value == false) src.usbKey(ctx, "toggle")
+            kotlinx.coroutines.delay(800)
+            Nav.showHome(ctx)
+        }
+        return ToolResult("Đang mở nhạc USB.")
+    }
+
     private fun openApp(name: String): ToolResult {
         // App riêng của màn FYT (camera 360, camera hành trình, áp suất lốp, EQ, radio FM, nhạc Bluetooth).
         com.fytcan.core.assistant.FytApps.match(name)?.let { a ->
+            if (a.id == com.fytcan.core.assistant.FytApps.USB_MUSIC) return usbMusic()
             for (pkg in a.packages) if (installed(pkg) &&
                 com.fytcan.dooralert.launcher.FytSources.open(ctx, pkg, a.activity.takeIf { pkg == a.packages.first() })
             ) return ToolResult("Đã mở ${a.labelVi}.")

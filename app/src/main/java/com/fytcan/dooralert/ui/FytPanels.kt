@@ -127,6 +127,39 @@ internal fun BtMusicPanel(modifier: Modifier) {
     }
 }
 
+/** Nhạc USB của FYT (nguồn SRC_PLAYER): bài đang phát (nếu app nhạc báo) + ⏮ ⏯ ⏭, chạm ảnh để mở trình nhạc. */
+@Composable
+internal fun UsbMusicPanel(modifier: Modifier) {
+    val ctx = LocalContext.current
+    val title by FytSources.usbTitle.collectAsState()
+    val artist by FytSources.usbArtist.collectAsState()
+    val playing by FytSources.usbPlaying.collectAsState()
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp)).padding(22.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(170.dp).clip(RoundedCornerShape(18.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7C2D12), Color(0xFFB45309))))
+                .clickable { FytSources.openUsb(ctx) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(LIcons.Music, null, tint = Color(0x99FFFFFF), modifier = Modifier.size(72.dp)) }
+        Spacer(Modifier.height(18.dp))
+        Text(if (playing == true) "ĐANG PHÁT · NHẠC USB" else "NHẠC USB", color = LSky, fontSize = 12.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(title.ifBlank { "Nhạc USB" }, color = LHi, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (artist.isNotBlank()) Text(artist, color = Color(0xFF9AA6B2), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            RoundCtrl(LIcons.Prev, false) { FytSources.usbKey(ctx, "prev") }
+            RoundCtrl(if (playing == false) LIcons.Play else LIcons.Pause, true) { FytSources.usbKey(ctx, "toggle") }
+            RoundCtrl(LIcons.Next, false) { FytSources.usbKey(ctx, "next") }
+        }
+    }
+}
+
 @Composable
 internal fun FmRadioPanel(modifier: Modifier) {
     val ctx = LocalContext.current

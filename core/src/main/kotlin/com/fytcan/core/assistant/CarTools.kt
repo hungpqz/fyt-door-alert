@@ -18,8 +18,10 @@ sealed interface CarCommand {
     data class Media(val action: MediaAction) : CarCommand
     data class Navigate(val destination: String) : CarCommand
     data class NavigateSaved(val place: SavedPlace) : CarCommand
-    data class SetVolume(val percent: Int) : CarCommand
-    data class ChangeVolume(val deltaPercent: Int) : CarCommand
+    /** Đặt âm lượng: [value] là mức trên thanh âm lượng của màn (0..max), hoặc % nếu [percent]. */
+    data class SetVolume(val value: Int, val percent: Boolean = false) : CarCommand
+    /** Tăng/giảm [times] lần (dương = to lên); mỗi lần = số nấc đặt trong app (mặc định 2). */
+    data class ChangeVolume(val times: Int) : CarCommand
     data class OpenYoutube(val query: String?) : CarCommand
     data class OpenApp(val name: String) : CarCommand
     data object CarStatus : CarCommand
@@ -102,11 +104,15 @@ object CarTools {
                 "Home and work come from the Google Maps saved places. Available now: " + saved.joinToString { it.id } + ".",
             props = mapOf("place" to enumStr("home | work | school", SavedPlace.entries.map { it.id })), required = listOf("place")))
         add(tool(SET_VOLUME,
-            "Set the media volume of the car head unit to an exact percentage.",
-            props = mapOf("volume" to intSchema("Volume 0-100", 0, 100)), required = listOf("volume")))
+            "Set the car volume to an exact level on its volume bar 0-${config.volumeMax} ('âm lượng 20', 'để mức 15'). " +
+                "Only if the user says percent ('50 phần trăm') set percent=true.",
+            props = mapOf("volume" to intSchema("Level 0-${config.volumeMax}, or 0-100 when percent", 0, 100),
+                "percent" to buildJsonObject { put("type", "boolean"); put("description", "true only when the user said percent") }),
+            required = listOf("volume")))
         add(tool(CHANGE_VOLUME,
-            "Turn the media volume up or down ('to lên', 'nhỏ lại', 'tăng âm lượng'). Use +10 or -10 when no amount is given.",
-            props = mapOf("delta" to intSchema("Change in percent, -100..100", -100, 100)), required = listOf("delta")))
+            "Turn the volume up or down a little ('to lên', 'nhỏ lại', 'tăng âm lượng'). Each time moves a small fixed step. " +
+                "Use times=1 or -1 normally; 2 or -2 only for 'to lên nhiều' / 'nhỏ hẳn'. For a specific level use $SET_VOLUME.",
+            props = mapOf("times" to intSchema("Number of steps: positive = louder, negative = quieter", -3, 3)), required = listOf("times")))
         add(tool(MUTE, "Mute or unmute music ('tắt tiếng', 'bật tiếng').",
             props = mapOf("mute" to enumStr("on = mute, off = unmute", listOf("on", "off"))), required = listOf("mute")))
         add(tool(NEARBY, "Show nearby places on Google Maps ('cây xăng gần đây', 'tìm chỗ đỗ xe', 'quán cà phê gần nhất').",
@@ -123,9 +129,8 @@ object CarTools {
                 "('phát wifi', 'bật phát sóng', 'mở điểm phát sóng', 'tắt phát wifi'). Turning the hotspot on turns Wi-Fi off.",
             props = mapOf("action" to enumStr("action", NetAction.entries.map { it.name.lowercase() })), required = listOf("action")))
         add(tool(RADIO,
-            "Play a live Vietnamese radio station online ('mở VOV1', 'nghe VOH', 'bật VOV giao thông', 'mở đài Hà Nội'). " +
-                "Stations: ${Radio.names()}. To stop it, use the music control tool with pause. " +
-                "If the user says a frequency (95.6, 99.9 MHz…) or 'radio FM/offline', use $FM instead.",
+            "Play a live Vietnamese radio station online ('mở VOV1', 'nghe VOH giao thông'). " +
+                "Stations: ${Radio.names()}. Stop: music control pause. Frequency only (95.6) or 'radio FM': use $FM.",
             props = mapOf("station" to str("Station name as spoken, e.g. 'VOV giao thông', 'VOH 99.9'")), required = listOf("station")))
         add(tool(FM,
             "The car's own FM/AM radio tuner (offline, no internet): 'mở radio 95.6', 'bật FM 99.9', 'chuyển tần số 91 MHz', " +
@@ -146,7 +151,7 @@ object CarTools {
         add(tool(OPEN_APP,
             "Open an app installed on the car screen by its name ('mở app ...', 'mở camera', 'mở radio'). " +
                 "Also the head unit's own apps: 'camera 360', 'camera hành trình' (DVR), 'áp suất lốp' (TPMS), 'chỉnh âm thanh' (EQ), " +
-                "'radio FM' (the car's FM/AM tuner), 'nhạc Bluetooth' (phone music over Bluetooth).$customText",
+                "'radio FM', 'nhạc Bluetooth', 'nhạc USB' (offline music on USB: plays it).$customText",
             props = mapOf("name" to str("App name or the user's phrase")), required = listOf("name")))
         add(tool(CAR_STATUS,
             "Read car status from the CAN box / OBD2 (read-only): open doors, battery voltage, speed, engine temperature.",
@@ -178,8 +183,16 @@ object CarTools {
                 }
                 NAVIGATE_SAVED -> CarCommand.NavigateSaved(
                     SavedPlace.parse(need("place")) ?: throw IllegalArgumentException("Không có địa điểm đã lưu tên ${s("place")}"))
-                SET_VOLUME -> CarCommand.SetVolume((n("volume") ?: throw IllegalArgumentException("Thiếu tham số volume")).toInt().coerceIn(0, 100))
-                CHANGE_VOLUME -> CarCommand.ChangeVolume((n("delta") ?: 10.0).toInt().coerceIn(-100, 100))
+                SET_VOLUME -> {
+                    val v = n("volume") ?: throw IllegalArgumentException("Thiếu tham số volume")
+                    val pct = (a["percent"] as? JsonPrimitive)?.contentOrNull?.lowercase() == "true" || s("volume")?.endsWith("%") == true
+                    CarCommand.SetVolume(v.toInt().coerceIn(0, 100), pct)
+                }
+                CHANGE_VOLUME -> {
+                    // Bản cũ của máy chủ có thể còn gửi "delta" theo %: chỉ lấy dấu.
+                    val t = n("times")?.toInt() ?: n("delta")?.let { if (it < 0) -1 else 1 } ?: 1
+                    CarCommand.ChangeVolume(t.coerceIn(-3, 3).let { if (it == 0) 1 else it })
+                }
                 YOUTUBE -> CarCommand.OpenYoutube(s("query"))
                 OPEN_APP -> CarCommand.OpenApp(need("name"))
                 CAR_STATUS -> CarCommand.CarStatus

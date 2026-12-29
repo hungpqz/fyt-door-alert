@@ -101,9 +101,13 @@ class CarToolsTest {
         assertEquals(CarCommand.NavigateSaved(SavedPlace.HOME), CarTools.parse(CarTools.NAVIGATE, args("destination" to "nhà")).getOrThrow())
         assertEquals(CarCommand.NavigateSaved(SavedPlace.SCHOOL), CarTools.parse(CarTools.NAVIGATE_SAVED, args("place" to "school")).getOrThrow())
         assertEquals(CarCommand.SetVolume(100), CarTools.parse(CarTools.SET_VOLUME, args("volume" to 150)).getOrThrow())
-        assertEquals(CarCommand.SetVolume(40), CarTools.parse(CarTools.SET_VOLUME, args("volume" to "40%")).getOrThrow())
-        assertEquals(CarCommand.ChangeVolume(-10), CarTools.parse(CarTools.CHANGE_VOLUME, args("delta" to -10)).getOrThrow())
-        assertEquals(CarCommand.ChangeVolume(10), CarTools.parse(CarTools.CHANGE_VOLUME, null).getOrThrow())
+        assertEquals(CarCommand.SetVolume(40, true), CarTools.parse(CarTools.SET_VOLUME, args("volume" to "40%")).getOrThrow())
+        assertEquals(CarCommand.SetVolume(20, false), CarTools.parse(CarTools.SET_VOLUME, args("volume" to 20)).getOrThrow())
+        assertEquals(CarCommand.SetVolume(50, true), CarTools.parse(CarTools.SET_VOLUME, args("volume" to 50, "percent" to "true")).getOrThrow())
+        assertEquals(CarCommand.ChangeVolume(-1), CarTools.parse(CarTools.CHANGE_VOLUME, args("delta" to -10)).getOrThrow())
+        assertEquals(CarCommand.ChangeVolume(1), CarTools.parse(CarTools.CHANGE_VOLUME, null).getOrThrow())
+        assertEquals(CarCommand.ChangeVolume(-2), CarTools.parse(CarTools.CHANGE_VOLUME, args("times" to -2)).getOrThrow())
+        assertEquals(CarCommand.ChangeVolume(3), CarTools.parse(CarTools.CHANGE_VOLUME, args("times" to 9)).getOrThrow())
         assertEquals(CarCommand.OpenYoutube(null), CarTools.parse(CarTools.YOUTUBE, null).getOrThrow())
         assertEquals(CarCommand.Media(MediaAction.NEXT), CarTools.parse(CarTools.MEDIA, args("action" to "next")).getOrThrow())
         assertEquals(CarCommand.Climate("giảm 2 độ"), CarTools.parse(CarTools.CLIMATE, args("request" to "giảm 2 độ")).getOrThrow())
@@ -124,7 +128,7 @@ class CarToolsTest {
     @Test fun endsConversation() {
         assertTrue(CarCommand.PlaySong("x").endsConversation())
         assertFalse(CarCommand.CarStatus.endsConversation())
-        assertFalse(CarCommand.ChangeVolume(10).endsConversation())
+        assertFalse(CarCommand.ChangeVolume(1).endsConversation())
     }
 }
 

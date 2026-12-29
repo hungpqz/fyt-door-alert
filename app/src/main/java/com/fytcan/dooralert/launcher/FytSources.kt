@@ -39,6 +39,18 @@ object FytSources {
     val btArtist: StateFlow<String> = _btArtist
     private val _btPlaying = MutableStateFlow(false)
     val btPlaying: StateFlow<Boolean> = _btPlaying
+    /** Nhạc USB (com.syu.music): app gửi bài đang phát cho launcher qua startService "com.fyt.launcher.music" (UsbMusicService). */
+    private val _usbTitle = MutableStateFlow("")
+    val usbTitle: StateFlow<String> = _usbTitle
+    private val _usbArtist = MutableStateFlow("")
+    val usbArtist: StateFlow<String> = _usbArtist
+    private val _usbPlaying = MutableStateFlow<Boolean?>(null)
+    /** null = app nhạc chưa báo gì. */
+    val usbPlaying: StateFlow<Boolean?> = _usbPlaying
+    fun setUsb(title: String?, artist: String?, playing: Boolean) {
+        title?.let { _usbTitle.value = it }; artist?.let { _usbArtist.value = it }; _usbPlaying.value = playing
+    }
+
     private val _mobileBytes = MutableStateFlow<Long?>(null)
     /** Dữ liệu di động đã dùng: tháng này (bản hệ thống) hoặc từ lúc mở máy (bản thường). */
     val mobileBytes: StateFlow<Long?> = _mobileBytes
@@ -92,6 +104,15 @@ object FytSources {
         runCatching { ctx.startService(Intent(action).setPackage("com.syu.bt")) }
             .onFailure { Log.w(TAG, "BT $which lỗi", it) }
     }
+
+    /** Nút nhạc USB: như widget launcher gốc (startService "com.syu.music.prev/playpause/next" vào com.syu.music). */
+    fun usbKey(ctx: Context, which: String) {
+        val action = when (which) { "prev" -> "com.syu.music.prev"; "next" -> "com.syu.music.next"; else -> "com.syu.music.playpause" }
+        runCatching { ctx.startService(Intent(action).setPackage("com.syu.music")) }
+            .onFailure { Log.w(TAG, "USB $which lỗi", it) }
+    }
+
+    fun openUsb(ctx: Context): Boolean = open(ctx, "com.syu.music", null)
 
     fun openBt(ctx: Context): Boolean = open(ctx, "com.syu.bt", "com.syu.bt.act.ActBtAvStart")
     fun openRadio(ctx: Context): Boolean = open(ctx, "com.syu.radio", null)

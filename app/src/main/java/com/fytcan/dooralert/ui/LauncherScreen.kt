@@ -282,8 +282,9 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
         (!PinnedPip.available && !radioPanel)
     val btPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_BTAV
     val fmPanel = (musicSlot || radioPanel) && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO
+    val usbPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_PLAYER
     val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel &&
-        !btPanel && !fmPanel
+        !btPanel && !fmPanel && !usbPanel
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).
     LaunchedEffect(hostApp) {
         if (PinnedPip.available && !hostApp) { PinnedPip.hide(); PinnedPip.forgetBootApp() }
@@ -331,6 +332,8 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
                 CarCard(d, Modifier.width(carW).fillMaxHeight())
                 if (btPanel) {
                     BtMusicPanel(Modifier.width(centerW).fillMaxHeight())
+                } else if (usbPanel) {
+                    UsbMusicPanel(Modifier.width(centerW).fillMaxHeight())
                 } else if (fmPanel) {
                     FmRadioPanel(Modifier.width(centerW).fillMaxHeight())
                 } else if (radioPanel) {

@@ -90,7 +90,8 @@ class AssistantPrefs private constructor(ctx: Context) {
         set(v) { sp.edit().putBoolean(K_MUTE, v).apply() }
 
     fun config() = AssistantConfig(_places.value, _custom.value,
-        com.fytcan.dooralert.launcher.LauncherPrefs.get(appCtx).quick.value.map { it.label })
+        com.fytcan.dooralert.launcher.LauncherPrefs.get(appCtx).quick.value.map { it.label },
+        com.fytcan.dooralert.bridge.VolumeControl.max(appCtx))
 
     companion object {
         private const val K_OTA = "ota_url"

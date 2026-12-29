@@ -61,7 +61,12 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   FM/AM (module 1 mã 0/1), nhạc Bluetooth (module 2 mã 0/1/13) — mã ở core/FytMedia. Nút nhạc BT gửi startService
   com.syu.bt.byav.widgetPrev/PlayPause/Next vào app com.syu.bt (như widget gốc, không qua cmd). Kênh FM kế/trước + bật/tắt radio: FytRadioControl;
   tắt màn hình, độ sáng, đặt tần số (cần cmd) CHƯA được duyệt. Dung lượng 4G: bản hệ thống READ_NETWORK_USAGE_HISTORY (tháng này),
-  bản thường TrafficStats. Trợ lý mở app FYT (core/assistant/FytApps: camera 360, DVR, áp suất lốp, EQ, radio FM, nhạc BT).
+  bản thường TrafficStats. Trợ lý mở app FYT (core/assistant/FytApps: camera 360, DVR, áp suất lốp, EQ, radio FM, nhạc BT, nhạc USB).
+  Nhạc USB (người dùng yêu cầu 2026-12-29): CHỈ intent như launcher gốc — mở com.syu.music, nút startService
+  com.syu.music.prev/playpause/next, nhận bài đang phát qua launcher/UsbMusicService (action com.fyt.launcher.music);
+  khung UsbMusicPanel khi nguồn FYT = SRC_PLAYER (8). Không gửi cmd cho việc này.
+  Âm lượng trợ lý (2026-12-29): CHANGE_VOLUME theo "lần" × số nấc cài đặt (VolumeControl.step, mặc định 2, 1..5);
+  SET_VOLUME theo mức trên thanh 0..max (AssistantConfig.volumeMax), % chỉ khi người dùng nói phần trăm. Gửi từng nấc chờ U_VOL đổi.
 - Cuộc gọi Zalo trên màn xe (người dùng yêu cầu 2026-12-29): PhoneLink nhận LinkMessage.Call từ "Zalo qua xe" → PhoneLink.call,
   msg/CallCard (thẻ nổi Nghe / Từ chối / Gác máy, giữ audio focus cho nhạc dừng) gửi LinkMessage.CallAction về điện thoại.
   Không chạm CAN, không gửi lệnh com.syu.ms. Không ghi tên người gọi vào log.

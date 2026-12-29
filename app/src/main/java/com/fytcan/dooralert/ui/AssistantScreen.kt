@@ -308,5 +308,11 @@ private fun FytVolumeCard() {
             singleLine = true, modifier = Modifier.width(120.dp))
         OutlinedButton(onClick = { maxText.toIntOrNull()?.let { vc.setMax(ctx, it) }; tick++ }) { Text("Lưu") }
     }
+    val step = remember(tick) { vc.step(ctx) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Mỗi lần trợ lý tăng/giảm:")
+        for (n in 1..5) androidx.compose.material3.FilterChip(selected = n == step, onClick = { vc.setStep(ctx, n); tick++ },
+            label = { Text("$n nấc") })
+    }
     vc.log.take(6).forEach { Text(it, fontSize = 12.sp) }
 }

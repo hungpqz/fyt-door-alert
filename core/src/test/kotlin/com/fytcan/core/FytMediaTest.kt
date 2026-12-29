@@ -45,4 +45,10 @@ class FytMediaTest {
         org.junit.Assert.assertFalse(FytMedia.callAudioCmdValid(0, 18, intArrayOf(2)))
         org.junit.Assert.assertFalse(FytMedia.callAudioCmdValid(1, 0, intArrayOf(2)))
     }
+
+    @Test fun moNhacUsb() {
+        org.junit.Assert.assertEquals(com.fytcan.core.assistant.FytApps.USB_MUSIC, com.fytcan.core.assistant.FytApps.match("mở nhạc USB")?.id)
+        org.junit.Assert.assertEquals(com.fytcan.core.assistant.FytApps.USB_MUSIC, com.fytcan.core.assistant.FytApps.match("nghe nhạc offline")?.id)
+        org.junit.Assert.assertEquals("bt_music", com.fytcan.core.assistant.FytApps.match("nhạc bluetooth")?.id)
+    }
 }

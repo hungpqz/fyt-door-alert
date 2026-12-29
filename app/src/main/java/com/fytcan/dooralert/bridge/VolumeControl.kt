@@ -48,6 +48,9 @@ object VolumeControl {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("fyt_volume", Context.MODE_PRIVATE)
     fun max(ctx: Context): Int = prefs(ctx).getInt("max", 40)
     fun setMax(ctx: Context, v: Int) = prefs(ctx).edit().putInt("max", v.coerceIn(5, FytVolume.ABS_LIMIT)).apply()
+    /** Số nấc mỗi lần trợ lý "to lên / nhỏ lại" (mặc định 2). */
+    fun step(ctx: Context): Int = FytVolume.clampStep(prefs(ctx).getInt("step", FytVolume.DEFAULT_STEP))
+    fun setStep(ctx: Context, v: Int) = prefs(ctx).edit().putInt("step", FytVolume.clampStep(v)).apply()
     fun mode(ctx: Context): FytVolume.Mode? = prefs(ctx).getString("mode", null)?.let { runCatching { FytVolume.Mode.valueOf(it) }.getOrNull() }
     fun resetMode(ctx: Context) = prefs(ctx).edit().remove("mode").apply()
     private fun saveMode(ctx: Context, m: FytVolume.Mode) = prefs(ctx).edit().putString("mode", m.name).apply()
@@ -143,9 +146,15 @@ object VolumeControl {
         return finish(ctx, before, target, max)
     }
 
+    /** Gửi từng nấc và chờ màn báo mức mới rồi mới gửi nấc sau (gửi dồn dễ mất nấc hoặc nhảy quá). */
     private suspend fun sendSteps(b: SyuBridge, steps: Int) {
         val v = if (steps > 0) FytVolume.VOL_UP else FytVolume.VOL_DOWN
-        repeat(kotlin.math.abs(steps).coerceAtMost(FytVolume.ABS_LIMIT)) { send(b, v); delay(120) }
+        repeat(kotlin.math.abs(steps).coerceAtMost(FytVolume.ABS_LIMIT)) {
+            val before = level.value
+            send(b, v)
+            if (before == null) delay(200) else withTimeoutOrNull(700) { while (level.value == before) delay(30) }
+            delay(60)
+        }
     }
 
     private suspend fun finish(ctx: Context, before: Int?, target: Int?, max: Int): Result {

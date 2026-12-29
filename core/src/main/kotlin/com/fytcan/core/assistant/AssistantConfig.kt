@@ -44,4 +44,6 @@ data class AssistantConfig(
     val custom: List<CustomCommand> = emptyList(),
     /** Tên các nút Phát nhanh trên màn chính (để AI gọi "bật Nhạc Trịnh"). */
     val quick: List<String> = emptyList(),
+    /** Mức cao nhất của thanh âm lượng màn (FYT thường 40) để AI hiểu "âm lượng 20". */
+    val volumeMax: Int = 40,
 )
