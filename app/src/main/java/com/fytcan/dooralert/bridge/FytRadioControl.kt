@@ -25,9 +25,15 @@ object FytRadioControl {
     fun on(ctx: Context) = send(ctx, FytMedia.MODULE_MAIN, FytMedia.C_APP_ID, FytMedia.SRC_RADIO)
     fun off(ctx: Context) = send(ctx, FytMedia.MODULE_MAIN, FytMedia.C_APP_ID, 0)
 
+    /** Cuộc gọi Zalo đang nói: chuyển nguồn FYT sang điện thoại BT để tiếng thoại SCO ra loa xe. */
+    fun callAudioOn(ctx: Context) = send(ctx, FytMedia.MODULE_MAIN, FytMedia.C_APP_ID, FytMedia.SRC_BTPHONE)
+    /** Hết gọi: trả nguồn cũ (chỉ các nguồn trong RESTORE_SOURCES; không biết thì nguồn app ngoài 10). */
+    fun callAudioRestore(ctx: Context, prev: Int?) = send(ctx, FytMedia.MODULE_MAIN, FytMedia.C_APP_ID,
+        prev?.takeIf { it in FytMedia.RESTORE_SOURCES } ?: FytMedia.SRC_THIRD_PLAYER)
+
     private fun send(ctx: Context, module: Int, code: Int, value: Int) {
         val ints = intArrayOf(value)
-        require(FytMedia.radioCmdValid(module, code, ints)) { "Lệnh radio không được phép: $module/$code/$value" }
+        require(FytMedia.radioCmdValid(module, code, ints) || FytMedia.callAudioCmdValid(module, code, ints)) { "Lệnh không được phép: $module/$code/$value" }
         val b = Graph.source(ctx.applicationContext) as? SyuBridge ?: return
         scope.launch {
             runCatching {
@@ -54,7 +60,7 @@ object FytRadioControl {
     }
 
     private fun cmd(module: IBinder, moduleId: Int, code: Int, ints: IntArray) {
-        require(FytMedia.radioCmdValid(moduleId, code, ints))
+        require(FytMedia.radioCmdValid(moduleId, code, ints) || FytMedia.callAudioCmdValid(moduleId, code, ints))
         val data = Parcel.obtain(); val reply = Parcel.obtain()
         try {
             data.writeInterfaceToken(SyuIpcSpec.DESCRIPTOR_MODULE)

@@ -31,9 +31,20 @@ class CallCard(private val ctx: Context) {
     private var shownState: String? = null
     private var focus: AudioFocusRequest? = null
 
+    /** Nguồn FYT trước khi chuyển sang điện thoại BT (null = chưa chuyển). */
+    private var switched = false
+    private var prevSource: Int? = null
+
     fun update(c: LinkMessage.Call?) {
         if (c == null || c.state == LinkMessage.CALL_NONE) { hide(); return }
         holdFocus()
+        // Đang nói (hoặc đang gọi đi): đưa nguồn FYT sang điện thoại BT để tiếng thoại Bluetooth ra loa xe.
+        if (!switched && c.state != LinkMessage.CALL_RINGING) {
+            switched = true
+            prevSource = com.fytcan.dooralert.launcher.FytSources.source.value
+            android.util.Log.i("DoorAlert", "Cuộc gọi Zalo: nguồn FYT $prevSource -> điện thoại BT")
+            com.fytcan.dooralert.bridge.FytRadioControl.callAudioOn(ctx)
+        }
         if (!Settings.canDrawOverlays(ctx)) return
         if (root == null) attach()
         name?.text = c.name.ifBlank { "Zalo" }
@@ -46,6 +57,11 @@ class CallCard(private val ctx: Context) {
     }
 
     fun hide() {
+        if (switched) {
+            switched = false
+            android.util.Log.i("DoorAlert", "Cuộc gọi Zalo xong: trả nguồn FYT $prevSource")
+            com.fytcan.dooralert.bridge.FytRadioControl.callAudioRestore(ctx, prevSource)
+        }
         root?.let { runCatching { wm.removeView(it) } }
         root = null; name = null; status = null; row = null; shownState = null
         focus?.let { am.abandonAudioFocusRequest(it) }

@@ -31,6 +31,18 @@ object FytMedia {
     const val C_PREV_CHANNEL = 1
     const val C_APP_ID = 0
 
+    /** Nguồn "điện thoại Bluetooth" (APP_ID_BTPHONE) và các nguồn được phép trả lại sau cuộc gọi. */
+    const val SRC_BTPHONE = 2
+    const val SRC_THIRD_PLAYER = 10
+    val RESTORE_SOURCES = setOf(0, SRC_RADIO, SRC_BTAV, SRC_PLAYER, SRC_THIRD_PLAYER)
+
+    /**
+     * Cuộc gọi Zalo (duyệt 2026-12-29, "làm việc gọi Zalo"): điện thoại mở kênh thoại SCO nhưng màn FYT chỉ đưa
+     * tiếng thoại Bluetooth ra loa khi nguồn là điện thoại BT. Chỉ cho main C_APP_ID [SRC_BTPHONE] và trả lại nguồn cũ.
+     */
+    fun callAudioCmdValid(module: Int, code: Int, ints: IntArray): Boolean =
+        module == MODULE_MAIN && code == C_APP_ID && ints.size == 1 && (ints[0] == SRC_BTPHONE || ints[0] in RESTORE_SOURCES)
+
     fun radioCmdValid(module: Int, code: Int, ints: IntArray): Boolean = when (module) {
         MODULE_RADIO -> (code == C_NEXT_CHANNEL || code == C_PREV_CHANNEL) && ints.contentEquals(intArrayOf(0))
         MODULE_MAIN -> code == C_APP_ID && (ints.contentEquals(intArrayOf(0)) || ints.contentEquals(intArrayOf(SRC_RADIO)))

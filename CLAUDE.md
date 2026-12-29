@@ -18,6 +18,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   và phím xe VOLUME_* dùng nó; không có com.syu.ms thì AudioManager. Không mở rộng sang lệnh âm thanh khác (EQ, loa...).
   Ngoại lệ thứ ba (người dùng duyệt 2026-12-29): bridge/FytRadioControl, như nút radio launcher gốc: module 1 C_NEXT_CHANNEL (0) /
   C_PREV_CHANNEL (1) với [0]; module 0 C_APP_ID (0) với [1] (bật radio) hoặc [0] (tắt). Chỉ FytMedia.radioCmdValid.
+  Thêm (người dùng yêu cầu làm cuộc gọi Zalo 2026-12-29): msg/CallCard khi cuộc gọi Zalo đang nói/gọi đi gửi module 0 C_APP_ID [2]
+  (nguồn điện thoại BT) để tiếng SCO ra loa, hết gọi trả nguồn cũ (chỉ 0/1/3/8/10). Chỉ FytMedia.callAudioCmdValid.
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các

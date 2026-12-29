@@ -37,4 +37,12 @@ class FytMediaTest {
         org.junit.Assert.assertFalse(FytMedia.radioCmdValid(1, 13, intArrayOf(9990))) // đặt tần số: không
         org.junit.Assert.assertFalse(FytMedia.radioCmdValid(4, 0, intArrayOf(-1)))
     }
+
+    @Test fun callAudioCmd() {
+        org.junit.Assert.assertTrue(FytMedia.callAudioCmdValid(0, 0, intArrayOf(2)))
+        org.junit.Assert.assertTrue(FytMedia.callAudioCmdValid(0, 0, intArrayOf(10)))
+        org.junit.Assert.assertFalse(FytMedia.callAudioCmdValid(0, 0, intArrayOf(5)))
+        org.junit.Assert.assertFalse(FytMedia.callAudioCmdValid(0, 18, intArrayOf(2)))
+        org.junit.Assert.assertFalse(FytMedia.callAudioCmdValid(1, 0, intArrayOf(2)))
+    }
 }
