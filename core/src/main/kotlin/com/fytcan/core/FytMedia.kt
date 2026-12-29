@@ -23,6 +23,20 @@ object FytMedia {
     const val U_BT_ARTIST = 1
     const val U_BT_STATE = 13
 
+    /**
+     * Lệnh radio (GHI, người dùng duyệt 2026-12-29 "triển khai mở kênh ở màn hình chính"), đúng như launcher gốc:
+     * radio C_NEXT_CHANNEL / C_PREV_CHANNEL [0] (kênh đã lưu kế / trước); main C_APP_ID [1] bật radio, [0] tắt.
+     */
+    const val C_NEXT_CHANNEL = 0
+    const val C_PREV_CHANNEL = 1
+    const val C_APP_ID = 0
+
+    fun radioCmdValid(module: Int, code: Int, ints: IntArray): Boolean = when (module) {
+        MODULE_RADIO -> (code == C_NEXT_CHANNEL || code == C_PREV_CHANNEL) && ints.contentEquals(intArrayOf(0))
+        MODULE_MAIN -> code == C_APP_ID && (ints.contentEquals(intArrayOf(0)) || ints.contentEquals(intArrayOf(SRC_RADIO)))
+        else -> false
+    }
+
     val keys: List<CanKey> = listOf(
         CanKey(MODULE_MAIN, U_APP_ID),
         CanKey(MODULE_RADIO, U_BAND), CanKey(MODULE_RADIO, U_FREQ),

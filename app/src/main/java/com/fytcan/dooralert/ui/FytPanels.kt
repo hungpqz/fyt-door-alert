@@ -134,15 +134,24 @@ internal fun FmRadioPanel(modifier: Modifier) {
     val (band, text) = raw?.let { FytMedia.freqText(it) } ?: ("FM" to "—")
     Column(
         modifier.clip(RoundedCornerShape(20.dp)).background(LPanel).border(1.dp, LEdge, RoundedCornerShape(20.dp))
-            .clickable { FytSources.openRadio(ctx) }.padding(22.dp),
+            .padding(22.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("RADIO $band CỦA XE", color = LOrange, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         Spacer(Modifier.height(10.dp))
-        Text(text.substringBefore(' '), color = LHi, fontSize = 88.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 90.sp)
-        Text(text.substringAfter(' ', ""), color = LLo, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.clickable { FytSources.openRadio(ctx) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text.substringBefore(' '), color = LHi, fontSize = 88.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 90.sp)
+            Text(text.substringAfter(' ', ""), color = LLo, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        }
         Spacer(Modifier.height(22.dp))
-        Text("Chạm để mở radio FYT (đổi kênh trong app)", color = LLo, fontSize = 14.sp)
+        // Như launcher gốc: kênh trước / tắt radio / kênh kế (kênh đã lưu trong radio FYT).
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            RoundCtrl(LIcons.Prev, false) { com.fytcan.dooralert.bridge.FytRadioControl.prev(ctx) }
+            RoundCtrl(LIcons.Pause, true) { com.fytcan.dooralert.bridge.FytRadioControl.off(ctx) }
+            RoundCtrl(LIcons.Next, false) { com.fytcan.dooralert.bridge.FytRadioControl.next(ctx) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("◀ ▶ kênh đã lưu · ⏸ tắt radio · chạm tần số để mở app radio", color = LLo, fontSize = 13.sp)
     }
 }
 

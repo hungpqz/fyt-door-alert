@@ -86,6 +86,13 @@ fun RadioPanel(onClose: (() -> Unit)?, modifier: Modifier) {
                 Text(if (playing || buffering) "■" else "▶", color = if (station == null) RLo else Color(0xFF0B1118),
                     fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             }
+            // Radio FM/AM của xe (bộ thu của màn FYT), như nút radio trên launcher gốc.
+            Box(
+                Modifier.padding(start = 10.dp).height(44.dp).clip(RoundedCornerShape(12.dp)).background(RTile)
+                    .clickable { RadioPlayer.stop(ctx); com.fytcan.dooralert.bridge.FytRadioControl.on(ctx) }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("FM xe", color = RHi, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
             if (onClose != null) {
                 Box(
                     Modifier.padding(start = 10.dp).size(44.dp).clip(CircleShape).background(RTile).clickable { onClose() },

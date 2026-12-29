@@ -281,7 +281,7 @@ internal fun LauncherContent(go: (Screen) -> Unit) {
     val musicSlot = panelApp == PinnedPip.YT_MUSIC || panelApp == LauncherPrefs.PANEL_NOW_PLAYING ||
         (!PinnedPip.available && !radioPanel)
     val btPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_BTAV
-    val fmPanel = musicSlot && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO
+    val fmPanel = (musicSlot || radioPanel) && fytSrc == com.fytcan.core.FytMedia.SRC_RADIO
     val hostApp = PinnedPip.available && panelApp != LauncherPrefs.PANEL_NOW_PLAYING && !gaugesPanel && !radioPanel &&
         !btPanel && !fmPanel
     // Bản hệ thống không dùng khung app: dọn ngăn ghim launcher gốc để lại (YouTube Music nổi đè).

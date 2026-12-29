@@ -26,4 +26,15 @@ class FytMediaTest {
         assertEquals("bt_music", FytApps.match("mở nhạc bluetooth")?.id)
         assertNull(FytApps.match("mở youtube"))
     }
+
+    @Test fun radioCmd() {
+        org.junit.Assert.assertTrue(FytMedia.radioCmdValid(1, 0, intArrayOf(0)))
+        org.junit.Assert.assertTrue(FytMedia.radioCmdValid(1, 1, intArrayOf(0)))
+        org.junit.Assert.assertTrue(FytMedia.radioCmdValid(0, 0, intArrayOf(1)))
+        org.junit.Assert.assertTrue(FytMedia.radioCmdValid(0, 0, intArrayOf(0)))
+        org.junit.Assert.assertFalse(FytMedia.radioCmdValid(0, 0, intArrayOf(10)))   // đổi kênh âm thanh: không
+        org.junit.Assert.assertFalse(FytMedia.radioCmdValid(0, 18, intArrayOf(1)))   // tắt màn: không
+        org.junit.Assert.assertFalse(FytMedia.radioCmdValid(1, 13, intArrayOf(9990))) // đặt tần số: không
+        org.junit.Assert.assertFalse(FytMedia.radioCmdValid(4, 0, intArrayOf(-1)))
+    }
 }

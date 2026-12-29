@@ -16,6 +16,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   cmd FytVolume.CMD_VOL (0) với đúng 1 giá trị FytVolume.isValid (VOL_UP -1, VOL_DOWN -2, VOL_MUTE -3, VOL_UNMUTE -4,
   hoặc mức 0..ABS_LIMIT). Đọc lại U_VOL / U_MUTE để kiểm; tự dò cách gửi (từng nấc / đặt mức). Trợ lý (set/change/mute)
   và phím xe VOLUME_* dùng nó; không có com.syu.ms thì AudioManager. Không mở rộng sang lệnh âm thanh khác (EQ, loa...).
+  Ngoại lệ thứ ba (người dùng duyệt 2026-12-29): bridge/FytRadioControl, như nút radio launcher gốc: module 1 C_NEXT_CHANNEL (0) /
+  C_PREV_CHANNEL (1) với [0]; module 0 C_APP_ID (0) với [1] (bật radio) hoặc [0] (tắt). Chỉ FytMedia.radioCmdValid.
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
@@ -50,8 +52,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   (audio focus độc quyền, app không nhường thì tạm dừng qua MediaSession), đọc xong trả lại. Không ghi nội dung tin vào log/file.
 - Học từ launcher gốc (người dùng yêu cầu 2026-12-29): launcher/FytSources CHỈ ĐỌC nguồn FYT (module 0 mã 0), radio
   FM/AM (module 1 mã 0/1), nhạc Bluetooth (module 2 mã 0/1/13) — mã ở core/FytMedia. Nút nhạc BT gửi startService
-  com.syu.bt.byav.widgetPrev/PlayPause/Next vào app com.syu.bt (như widget gốc, không qua cmd). Đổi kênh FM / tắt màn hình
-  (cần cmd) CHƯA được duyệt: chỉ mở app radio FYT. Dung lượng 4G: bản hệ thống READ_NETWORK_USAGE_HISTORY (tháng này),
+  com.syu.bt.byav.widgetPrev/PlayPause/Next vào app com.syu.bt (như widget gốc, không qua cmd). Kênh FM kế/trước + bật/tắt radio: FytRadioControl;
+  tắt màn hình, độ sáng, đặt tần số (cần cmd) CHƯA được duyệt. Dung lượng 4G: bản hệ thống READ_NETWORK_USAGE_HISTORY (tháng này),
   bản thường TrafficStats. Trợ lý mở app FYT (core/assistant/FytApps: camera 360, DVR, áp suất lốp, EQ, radio FM, nhạc BT).
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
