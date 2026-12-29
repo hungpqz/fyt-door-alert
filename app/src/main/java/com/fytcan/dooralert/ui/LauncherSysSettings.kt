@@ -62,6 +62,17 @@ fun PanelSettings() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             OutlinedButton(onClick = { PinnedPip.hide() }) { Text("Ẩn cửa sổ ghim ngay") }
         }
+        val keepBars by prefs.keepBars.collectAsState()
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 6.dp)) {
+            androidx.compose.material3.Switch(checked = keepBars, onCheckedChange = {
+                prefs.setKeepBars(it); com.fytcan.dooralert.launcher.SystemBars.force(it)
+            })
+            Text("Luôn giữ thanh trạng thái khi app trong khung xem toàn màn hình")
+        }
+        com.fytcan.dooralert.launcher.SystemBars.lastError?.let {
+            Text("Không giữ được thanh trạng thái: $it", color = Color(0xFFB00020), fontSize = 12.sp)
+        }
         PinnedPip.lastStatus?.let { Text("Lần mở gần nhất: $it") }
         if (PinnedPip.history.isNotEmpty()) {
             Text("Nhật ký mở khung (mới nhất trên cùng):", modifier = Modifier.padding(top = 6.dp))

@@ -37,6 +37,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   (update/SettingsTransfer). Mọi luật CAN/OBD ở trên giữ nguyên cho cả hai bản. Bản normal giữ nguyên như cũ.
   Thêm (người dùng yêu cầu 2026-12-20): bật/tắt Wi-Fi và phát Wi-Fi (launcher/NetControl: setWifiEnabled,
   IConnectivityManager.startTethering/stopTethering). Bản thường mở trang cài đặt tương ứng.
+  Thêm (người dùng duyệt 2026-12-29): giữ thanh hệ thống (launcher/SystemBars: IWindowManager.setForceShowSystemBars)
+  CHỈ khi màn chính DoorAlert hiện (MainActivity onResume bật / onStop tắt), công tắc trong Cài đặt launcher (mặc định bật).
   Thêm (người dùng duyệt 2026-12-21): INSTALL_PACKAGES cho Kho ứng dụng (update/AppStoreManager): cài app trong
   danh sách apps.json không cần bấm xác nhận; chỉ cài APK tải từ danh sách, kiểm đúng tên gói. Quyền khác: hỏi trước.
 - Đọc tin nhắn (người dùng yêu cầu 2026-12-22, cả hai bản): msg/ chỉ NHẬN tin từ app điện thoại "Zalo qua xe" (repo

@@ -124,7 +124,13 @@ class LauncherPrefs private constructor(ctx: Context) {
     val tripSummary: StateFlow<Boolean> = _tripSummary
     fun setTripSummary(v: Boolean) { sp.edit().putBoolean(K_TRIP_SUMMARY, v).apply(); _tripSummary.value = v }
 
+    /** Bản hệ thống: giữ thanh trạng thái FYT luôn hiện khi màn chính hiện (app trong khung xem toàn màn hình). */
+    private val _keepBars = MutableStateFlow(sp.getBoolean(K_KEEP_BARS, true))
+    val keepBars: StateFlow<Boolean> = _keepBars
+    fun setKeepBars(v: Boolean) { sp.edit().putBoolean(K_KEEP_BARS, v).apply(); _keepBars.value = v }
+
     companion object {
+        private const val K_KEEP_BARS = "keep_system_bars"
         private const val K_DOCK = "dock"
         private const val K_GRID = "grid"
         private const val K_MAPS_V1 = "grid_maps_v1"

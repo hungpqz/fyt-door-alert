@@ -193,6 +193,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.fytcan.dooralert.launcher.SystemBars.force(
+            com.fytcan.dooralert.launcher.LauncherPrefs.get(this).keepBars.value)
         Autostart.applyRecents(this, false)
         com.fytcan.dooralert.launcher.Switcher.onAppScreen(
             when (screen) {
@@ -207,6 +209,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         runCatching { unregisterReceiver(pipDied) }
+        com.fytcan.dooralert.launcher.SystemBars.force(false)
         com.fytcan.dooralert.launcher.Switcher.onAppHidden()
         runCatching { Widgets.host(this).stopListening() }
         if (Graph.settings(this).hideFromRecents) Autostart.applyRecents(this, true)
