@@ -92,6 +92,8 @@ class MonitorService : Service() {
                 if (addr != null) ObdManager.start(this@MonitorService, addr, settings.obdBle)
             }
         }
+        // Nguồn FYT / radio / nhạc Bluetooth (chỉ đọc) chạy nền để tự chuyển sang nhạc BT cả khi không ở màn chính.
+        com.fytcan.dooralert.launcher.FytSources.start(this)
         // Đọc tin nhắn điện thoại: nối app "Zalo qua xe" trên điện thoại, nhận tin thì đọc.
         val msgPrefs = MsgPrefs.get(this)
         scope.launch {

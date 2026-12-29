@@ -38,7 +38,7 @@ object SyuIpcSpec {
     const val AIR_MODULE = 7
     /** Module âm thanh: VolumeControl gửi lệnh âm lượng (duyệt 2026-12-29, chỉ FytVolume.isValid). */
     const val SOUND_MODULE = 4
-    /** Module main / radio: FytRadioControl bật-tắt radio, kênh kế/trước (duyệt 2026-12-29, chỉ FytMedia.radioCmdValid). */
+    /** Module main / radio: FytRadioControl bật-tắt radio, kênh kế/trước (duyệt 2026-12-29, chỉ FytMedia.mediaCmdValid). */
     const val MAIN_MODULE = 0
     const val RADIO_MODULE = 1
     const val TX_GET = IBinder.FIRST_CALL_TRANSACTION + 1 // = 2

@@ -34,12 +34,16 @@ sealed interface CarCommand {
     data class Network(val action: NetAction) : CarCommand
     /** Mở kênh radio trực tuyến (VOV, VOH…), [station] như người dùng nói. */
     data class PlayRadio(val station: String) : CarCommand
+    /** Radio FM/AM của xe (bộ thu trong màn, không cần mạng). [freq] = mã FYT (MHz×100 / kHz) khi TUNE. */
+    data class FmRadio(val action: FmAction, val freq: Int? = null) : CarCommand
     /** Tin mới VnExpress theo chủ đề (null = mới nhất) để AI tóm tắt và đọc. */
     data class News(val topic: String?) : CarCommand
 }
 
 /** Wi-Fi của đầu FYT (bắt mạng) và phát Wi-Fi (điểm phát sóng, chia sẻ 4G của SIM trong máy). */
 enum class NetAction { WIFI_ON, WIFI_OFF, HOTSPOT_ON, HOTSPOT_OFF }
+
+enum class FmAction { ON, OFF, NEXT, PREVIOUS, TUNE }
 
 enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS }
 
@@ -71,6 +75,7 @@ object CarTools {
     const val NETWORK = "self.network.control"
     const val RADIO = "self.radio.play"
     const val NEWS = "self.news.latest"
+    const val FM = "self.radio.fm"
 
     fun list(config: AssistantConfig): JsonArray = buildJsonArray {
         add(tool(PLAY_SONG,
@@ -119,8 +124,16 @@ object CarTools {
             props = mapOf("action" to enumStr("action", NetAction.entries.map { it.name.lowercase() })), required = listOf("action")))
         add(tool(RADIO,
             "Play a live Vietnamese radio station online ('mở VOV1', 'nghe VOH', 'bật VOV giao thông', 'mở đài Hà Nội'). " +
-                "Stations: ${Radio.names()}. To stop it, use the music control tool with pause.",
+                "Stations: ${Radio.names()}. To stop it, use the music control tool with pause. " +
+                "If the user says a frequency (95.6, 99.9 MHz…) or 'radio FM/offline', use $FM instead.",
             props = mapOf("station" to str("Station name as spoken, e.g. 'VOV giao thông', 'VOH 99.9'")), required = listOf("station")))
+        add(tool(FM,
+            "The car's own FM/AM radio tuner (offline, no internet): 'mở radio 95.6', 'bật FM 99.9', 'chuyển tần số 91 MHz', " +
+                "'bật radio FM', 'kênh FM tiếp theo', 'kênh trước', 'tắt radio'. Use this whenever a frequency is given.",
+            props = mapOf(
+                "action" to enumStr("on | off | next | previous | tune", FmAction.entries.map { it.name.lowercase() }),
+                "frequency" to str("For tune: the frequency as spoken, e.g. '95.6' (MHz) or 'AM 610'"),
+            ), required = listOf("action")))
         add(tool(NEWS,
             "Latest VnExpress news headlines + summaries ('đọc tin mới', 'tin thể thao'). " +
                 "Then summarize 3-5 main stories briefly in your own words.",
@@ -180,7 +193,21 @@ object CarTools {
                 SCREEN -> CarCommand.Screen(
                     ScreenAction.entries.firstOrNull { it.name.equals(need("action"), true) }
                         ?: throw IllegalArgumentException("Không hiểu lệnh màn hình ${s("action")}"))
-                RADIO -> CarCommand.PlayRadio(need("station"))
+                RADIO -> {
+                    val st = need("station")
+                    // AI đưa tần số vào radio trực tuyến ("95.6", "FM 95.6 MHz"): chỉ có tần số, không tên đài → FM của xe.
+                    val f = com.fytcan.core.FmTune.parse(st)
+                    val onlyFreq = Vn.fold(st).replace(Regex("\\b(fm|am|mhz|khz|radio|kenh|tan so|dai|offline|cua xe)\\b"), "")
+                        .none { it.isLetter() }
+                    if (f != null && (onlyFreq || Radio.match(st) == null)) CarCommand.FmRadio(FmAction.TUNE, f) else CarCommand.PlayRadio(st)
+                }
+                FM -> {
+                    val f = s("frequency")?.let { com.fytcan.core.FmTune.parse(it) }
+                    val act = FmAction.entries.firstOrNull { it.name.equals(s("action"), true) }
+                        ?: if (f != null) FmAction.TUNE else throw IllegalArgumentException("Không hiểu lệnh radio ${s("action")}")
+                    if (act == FmAction.TUNE && f == null) throw IllegalArgumentException("Không hiểu tần số ${s("frequency")}")
+                    CarCommand.FmRadio(if (act == FmAction.ON && f != null) FmAction.TUNE else act, f)
+                }
                 NEWS -> CarCommand.News(s("topic"))
                 NETWORK -> CarCommand.Network(
                     NetAction.entries.firstOrNull { it.name.equals(need("action"), true) }
@@ -216,6 +243,7 @@ fun CarCommand.endsConversation(): Boolean = when (this) {
     is CarCommand.PlaySong, is CarCommand.Navigate, is CarCommand.NavigateSaved,
     is CarCommand.OpenYoutube, is CarCommand.OpenApp, is CarCommand.PlayPlaylist, is CarCommand.Nearby,
     is CarCommand.PlayRadio -> true
+    is CarCommand.FmRadio -> action != FmAction.OFF
     is CarCommand.Screen -> action == ScreenAction.NIGHT_ON
     is CarCommand.Media -> action == MediaAction.PLAY || action == MediaAction.NEXT || action == MediaAction.PREVIOUS
     else -> false

@@ -49,6 +49,24 @@ object FytMedia {
         else -> false
     }
 
+    /**
+     * Duyệt 2026-12-29 ("radio 95.6" bằng trợ lý + tự chuyển nhạc Bluetooth):
+     * radio C_FREQ (13) với ĐÚNG 1 giá trị là tần số hợp lệ (FM MHz×100 8750..10800, hoặc MHz×10 875..1080, hoặc AM kHz 531..1629);
+     * main C_APP_ID [SRC_BTAV] để tiếng điện thoại phát nhạc ra loa.
+     */
+    const val C_FREQ = 13
+
+    fun freqCmdValid(module: Int, code: Int, ints: IntArray): Boolean =
+        module == MODULE_RADIO && code == C_FREQ && ints.size == 1 && (ints[0] in 8750..10800 || ints[0] in 531..1629)
+
+    fun btMusicCmdValid(module: Int, code: Int, ints: IntArray): Boolean =
+        module == MODULE_MAIN && code == C_APP_ID && ints.contentEquals(intArrayOf(SRC_BTAV))
+
+    /** Mọi lệnh FYT được phép gửi qua FytRadioControl. */
+    fun mediaCmdValid(module: Int, code: Int, ints: IntArray): Boolean =
+        radioCmdValid(module, code, ints) || callAudioCmdValid(module, code, ints) ||
+            freqCmdValid(module, code, ints) || btMusicCmdValid(module, code, ints)
+
     val keys: List<CanKey> = listOf(
         CanKey(MODULE_MAIN, U_APP_ID),
         CanKey(MODULE_RADIO, U_BAND), CanKey(MODULE_RADIO, U_FREQ),

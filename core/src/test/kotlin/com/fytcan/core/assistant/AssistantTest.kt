@@ -90,6 +90,13 @@ class CarToolsTest {
 
     @Test fun parses() {
         assertEquals(CarCommand.PlaySong("Lạc trôi"), CarTools.parse(CarTools.PLAY_SONG, args("query" to " Lạc trôi ")).getOrThrow())
+        assertEquals(CarCommand.FmRadio(FmAction.TUNE, 9560), CarTools.parse(CarTools.FM, args("action" to "tune", "frequency" to "95.6 MHz")).getOrThrow())
+        assertEquals(CarCommand.FmRadio(FmAction.TUNE, 9560), CarTools.parse(CarTools.FM, args("action" to "on", "frequency" to "95,6")).getOrThrow())
+        assertEquals(CarCommand.FmRadio(FmAction.NEXT, null), CarTools.parse(CarTools.FM, args("action" to "next")).getOrThrow())
+        assertEquals(CarCommand.FmRadio(FmAction.TUNE, 9560), CarTools.parse(CarTools.RADIO, args("station" to "95.6")).getOrThrow())
+        assertTrue(CarTools.parse(CarTools.FM, args("action" to "tune")).isFailure)
+        assertEquals(CarCommand.FmRadio(FmAction.TUNE, 9560), CarTools.parse(CarTools.RADIO, args("station" to "FM 95.6 MHz")).getOrThrow())
+        assertTrue(CarTools.parse(CarTools.RADIO, args("station" to "VOH 95.6")).getOrThrow() is CarCommand.PlayRadio)
         assertEquals(CarCommand.Navigate("Bến Thành"), CarTools.parse(CarTools.NAVIGATE, args("destination" to "Bến Thành")).getOrThrow())
         assertEquals(CarCommand.NavigateSaved(SavedPlace.HOME), CarTools.parse(CarTools.NAVIGATE, args("destination" to "nhà")).getOrThrow())
         assertEquals(CarCommand.NavigateSaved(SavedPlace.SCHOOL), CarTools.parse(CarTools.NAVIGATE_SAVED, args("place" to "school")).getOrThrow())

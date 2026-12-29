@@ -90,6 +90,7 @@ class CarToolExecutor(private val ctx: Context) {
             }
             is CarCommand.Screen -> screen(cmd.action)
             is CarCommand.PlayRadio -> radio(cmd.station)
+            is CarCommand.FmRadio -> fm(cmd)
             is CarCommand.News -> news(cmd.topic)
             is CarCommand.Network -> ToolResult(
                 when (cmd.action) {
@@ -191,6 +192,26 @@ class CarToolExecutor(private val ctx: Context) {
             ScreenAction.MUSIC -> "Đã chuyển sang YouTube Music."
             ScreenAction.SWITCH_NEXT -> ""
         })
+    }
+
+    /** Radio FM/AM của xe (bộ thu FYT). Đặt tần số có thể mất vài giây: chờ tối đa 2,5 s rồi báo "đang chuyển". */
+    private fun fm(cmd: CarCommand): ToolResult {
+        val c = cmd as CarCommand.FmRadio
+        com.fytcan.dooralert.launcher.RadioPlayer.stop(ctx)
+        val radio = com.fytcan.dooralert.bridge.FytRadioControl
+        return when (c.action) {
+            com.fytcan.core.assistant.FmAction.OFF -> { radio.off(ctx); ToolResult("Đã tắt radio của xe.") }
+            com.fytcan.core.assistant.FmAction.NEXT -> { airScope.launch { if (com.fytcan.dooralert.launcher.FmTuner.ensureOn(ctx)) radio.next(ctx) }; ToolResult("Đã chuyển kênh FM tiếp theo.") }
+            com.fytcan.core.assistant.FmAction.PREVIOUS -> { airScope.launch { if (com.fytcan.dooralert.launcher.FmTuner.ensureOn(ctx)) radio.prev(ctx) }; ToolResult("Đã chuyển về kênh FM trước.") }
+            com.fytcan.core.assistant.FmAction.ON -> { radio.on(ctx); ToolResult("Đã bật radio FM của xe.") }
+            com.fytcan.core.assistant.FmAction.TUNE -> {
+                val f = c.freq ?: return ToolResult("Chưa nghe rõ tần số.", true)
+                val job = airScope.async { com.fytcan.dooralert.launcher.FmTuner.tune(ctx, f) }
+                val r = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(2_500) { job.await() } }
+                    ?: return ToolResult("Đang chuyển radio sang ${com.fytcan.core.FytMedia.freqText(f).second}.")
+                ToolResult(r.message, !r.ok)
+            }
+        }
     }
 
     private fun radio(name: String): ToolResult {

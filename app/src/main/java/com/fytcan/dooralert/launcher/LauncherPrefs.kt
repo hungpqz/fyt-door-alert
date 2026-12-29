@@ -129,6 +129,11 @@ class LauncherPrefs private constructor(ctx: Context) {
     val keepBars: StateFlow<Boolean> = _keepBars
     fun setKeepBars(v: Boolean) { sp.edit().putBoolean(K_KEEP_BARS, v).apply(); _keepBars.value = v }
 
+    /** Điện thoại phát nhạc Bluetooth thì tự chuyển nguồn màn FYT sang nhạc BT (khỏi mở app Bluetooth). */
+    private val _autoBtMusic = MutableStateFlow(sp.getBoolean("auto_bt_music", true))
+    val autoBtMusic: StateFlow<Boolean> = _autoBtMusic
+    fun setAutoBtMusic(v: Boolean) { sp.edit().putBoolean("auto_bt_music", v).apply(); _autoBtMusic.value = v }
+
     companion object {
         private const val K_KEEP_BARS = "keep_system_bars"
         private const val K_DOCK = "dock"

@@ -55,14 +55,31 @@ object FytSources {
                     FytMedia.MODULE_MAIN -> if (e.code == FytMedia.U_APP_ID) e.ints.firstOrNull()?.let { _source.value = it }
                     FytMedia.MODULE_RADIO -> if (e.code == FytMedia.U_FREQ) e.ints.firstOrNull()?.let { _freq.value = it }
                     FytMedia.MODULE_BT -> when (e.code) {
-                        FytMedia.U_BT_TITLE -> _btTitle.value = e.strs.firstOrNull().orEmpty()
+                        FytMedia.U_BT_TITLE -> {
+                            val t = e.strs.firstOrNull().orEmpty()
+                            _btTitle.value = t
+                            if (auto.onTitle(t, _source.value, autoOn(app), inCall(), now())) switchToBt(app, "đổi bài")
+                        }
                         FytMedia.U_BT_ARTIST -> _btArtist.value = e.strs.firstOrNull().orEmpty()
-                        FytMedia.U_BT_STATE -> e.ints.firstOrNull()?.let { _btPlaying.value = it == 1 }
+                        FytMedia.U_BT_STATE -> e.ints.firstOrNull()?.let {
+                            _btPlaying.value = it == 1
+                            if (auto.onState(it == 1, _source.value, autoOn(app), inCall(), now())) switchToBt(app, "điện thoại phát nhạc")
+                        }
                     }
                 }
             }
         }
         scope.launch { while (true) { _mobileBytes.value = runCatching { mobile(app) }.getOrNull(); delay(60_000) } }
+    }
+
+    /** Tự chuyển nguồn sang nhạc Bluetooth khi điện thoại bắt đầu phát (core BtAutoSwitch, công tắc trong Cài đặt nhạc). */
+    private val auto = com.fytcan.core.BtAutoSwitch()
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    private fun autoOn(ctx: Context) = LauncherPrefs.get(ctx).autoBtMusic.value
+    private fun inCall() = com.fytcan.dooralert.msg.PhoneLink.call.value != null
+    private fun switchToBt(ctx: Context, why: String) {
+        Log.i(TAG, "Nhạc Bluetooth: chuyển nguồn FYT ${_source.value} -> nhạc BT ($why)")
+        com.fytcan.dooralert.bridge.FytRadioControl.btMusic(ctx)
     }
 
     /** Nút nhạc Bluetooth: như widget launcher gốc (startService vào app BT của FYT). */

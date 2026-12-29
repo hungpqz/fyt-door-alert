@@ -20,6 +20,11 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   C_PREV_CHANNEL (1) với [0]; module 0 C_APP_ID (0) với [1] (bật radio) hoặc [0] (tắt). Chỉ FytMedia.radioCmdValid.
   Thêm (người dùng yêu cầu làm cuộc gọi Zalo 2026-12-29): msg/CallCard khi cuộc gọi Zalo đang nói/gọi đi gửi module 0 C_APP_ID [2]
   (nguồn điện thoại BT) để tiếng SCO ra loa, hết gọi trả nguồn cũ (chỉ 0/1/3/8/10). Chỉ FytMedia.callAudioCmdValid.
+  Thêm (người dùng duyệt 2026-12-29): radio C_FREQ (13) đặt tần số với đúng 1 giá trị hợp lệ (FytMedia.freqCmdValid:
+  FM MHz×100 8750..10800 / MHz×10, AM 531..1629) cho trợ lý "mở radio 95.6" (launcher/FmTuner: đặt tần số, đọc lại U_FREQ,
+  dự phòng bấm kênh đã lưu; trợ lý được dùng bật/tắt/kênh kế/trước FM). Main C_APP_ID [3] (FytMedia.btMusicCmdValid) để
+  tự chuyển sang nhạc Bluetooth khi điện thoại bắt đầu phát (core BtAutoSwitch, chỉ cạnh dừng→phát, không khi đang gọi Zalo,
+  công tắc LauncherPrefs.autoBtMusic mặc định bật). Mọi lệnh qua FytRadioControl kiểm FytMedia.mediaCmdValid.
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
@@ -74,7 +79,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
                Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, FytMedia (nguồn/radio/BT FYT, tần số, dung lượng), FytVolume (âm lượng FYT: mã module 4, isValid, % ↔ mức), AppStore (Kho ứng dụng: apps.json, version.json, trạng thái cài), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
-               MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), PhoneBook (nhiều điện thoại ghép nối, tối đa 5, chuyển từ bản 1 máy), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
+               MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), FmTune + BtAutoSwitch (tần số nói → mã FYT, tự chuyển nhạc BT), PhoneBook (nhiều điện thoại ghép nối, tối đa 5, chuyển từ bản 1 máy), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
                LinkMessage; PHẢI giống hệt core/link của repo zalo-bt-call, test "vectơ chuẩn" canh),
                FuelEconomy (tự học L/100 km thật từ OBD 0x5E hoặc MAF + tốc độ, ~300 km gần nhất, hiệu chỉnh theo đồng hồ xe),
                assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), Radio (kênh VOV/VOH/Hà Nội, khớp tên nói), News (RSS VnExpress → tóm tắt), MicGain (độ nhạy micro), Chime (âm báo sẵn sàng / lỗi, PCM), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,

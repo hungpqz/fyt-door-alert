@@ -164,6 +164,12 @@ internal fun MusicAndTrip() {
         Spacer(Modifier.width(8.dp))
         OutlinedButton(onClick = { NowPlaying.openPermission(ctx) }) { Text(if (allowed) "Mở trang quyền" else "Cấp quyền") }
     }
+    val autoBt by prefs.autoBtMusic.collectAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Switch(checked = autoBt, onCheckedChange = { prefs.setAutoBtMusic(it) })
+        Spacer(Modifier.width(8.dp))
+        Text("Tự chuyển sang nhạc Bluetooth khi điện thoại phát (không cần mở app Bluetooth; không chuyển khi đang gọi Zalo)")
+    }
     Text("Nút Phát nhanh (đổi lúc xe đứng yên). Đích = link playlist YouTube Music, mã playlist (LM = Bài đã thích) hoặc từ khóa tìm:",
         modifier = Modifier.padding(top = 8.dp))
     quick.forEachIndexed { i, p ->
