@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fytcan.core.PairedPhone
+import com.fytcan.core.PhoneBook
 import com.fytcan.core.ReadMode
 import com.fytcan.core.link.LinkSpec
 import com.fytcan.dooralert.alert.DoorVoice
@@ -102,17 +104,25 @@ internal fun MessageReadSection() {
     Text("Có thể gán một phím vô lăng cho \"Đọc tin nhắn: bật / tắt\": đang đọc thì bấm để dừng.", color = Grey)
 }
 
-/** Ghép nối: nhập mã, chọn điện thoại qua Bluetooth, dự phòng Wi-Fi. */
+/**
+ * Ghép nối nhiều điện thoại (mỗi người một máy, mỗi máy một mã). Xe thử nối mọi máy cùng lúc:
+ * máy nào có trong xe thì nối được máy đó. Bluetooth từng máy tùy chọn, dự phòng Wi-Fi chung.
+ */
 @Composable
 internal fun MessageLinkSection() {
     val ctx = LocalContext.current
     val prefs = MsgPrefs.get(ctx)
     val link by prefs.link.collectAsState()
+    val each by PhoneLink.each.collectAsState()
     val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf(link.code.orEmpty()) }
+    var name by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var addMsg by remember { mutableStateOf("") }
+    var scanFor by remember { mutableStateOf<String?>(null) }   // id máy đang tìm Bluetooth
     var scanning by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(emptyList<ObdDevice>()) }
     var msg by remember { mutableStateOf("") }
+    var askRemove by remember { mutableStateOf<PairedPhone?>(null) }
 
     val perms = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -122,7 +132,7 @@ internal fun MessageLinkSection() {
         scope.launch {
             // Chỉ lấy Bluetooth thường: app điện thoại không dùng BLE.
             runCatching { ObdScanner.scan(ctx) { l -> found = l.filter { !it.ble } } }
-                .onSuccess { msg = if (found.isEmpty()) "Không thấy máy nào. Trên điện thoại bấm \"Cho xe tìm thấy điện thoại\" rồi tìm lại." else "Chọn điện thoại của bạn:" }
+                .onSuccess { msg = if (found.isEmpty()) "Không thấy máy nào. Trên điện thoại bấm \"Cho xe tìm thấy điện thoại\" rồi tìm lại." else "Chọn điện thoại:" }
                 .onFailure { msg = "Lỗi tìm: ${it.message}" }
             scanning = false
         }
@@ -131,33 +141,80 @@ internal fun MessageLinkSection() {
         if (hasPerms()) scan() else msg = "Cần cho phép để tìm điện thoại."
     }
 
-    Text("1. Trên điện thoại: mở app \"Zalo qua xe\", bật \"Gửi tin nhắn sang màn xe\", xem mã ghép nối 12 số.")
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(code, { s -> code = s.filter { it.isDigit() }.take(LinkSpec.CODE_DIGITS) }, singleLine = true,
-            label = { Text("2. Mã ghép nối") }, modifier = Modifier.width(280.dp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        val ok = LinkSpec.normalizeCode(code)
-        Button(enabled = ok != null && ok != link.code, onClick = { prefs.setLink(link.copy(code = ok)) }) {
-            Text(if (ok != null && ok == link.code) "Đã lưu" else "Lưu mã")
+    Text("Xe nhớ được tối đa ${PhoneBook.MAX} điện thoại (mỗi người một máy). Máy nào có trong xe thì tự nối máy đó; " +
+        "cả hai cùng đi thì nối cả hai.", color = Grey)
+
+    if (link.phones.isEmpty()) Text("Chưa có điện thoại nào.", fontWeight = FontWeight.Bold)
+    for (p in link.phones) {
+        val st = each[p.id]
+        val (stText, stColor) = when (st) {
+            is PhoneLink.Status.Connected -> "Đã nối qua ${st.via}" to Green
+            PhoneLink.Status.WrongCode -> "Sai mã ghép nối" to Red
+            is PhoneLink.Status.Waiting -> "Chưa thấy trong xe" to Amber
+            else -> "Tắt" to Grey
+        }
+        Column(
+            Modifier.fillMaxWidth().background(Color(0xFFF2F4F7), RoundedCornerShape(12.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("📱 ${p.name}", fontWeight = FontWeight.Bold)
+                Pill(stText, stColor)
+            }
+            Text("Mã ${LinkSpec.formatCode(p.code)} · Bluetooth: ${p.btName ?: "chưa chọn (dùng Wi-Fi)"}", color = Grey)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !scanning, onClick = {
+                    scanFor = p.id; if (hasPerms()) scan() else launcher.launch(perms)
+                }) { Text(if (scanning && scanFor == p.id) "Đang tìm…" else "🔍 Chọn Bluetooth") }
+                if (p.btAddress != null) OutlinedButton(onClick = {
+                    prefs.setPhones(PhoneBook.update(link.phones, p.id) { it.copy(btAddress = null, btName = null) })
+                }) { Text("Bỏ Bluetooth") }
+                OutlinedButton(onClick = { askRemove = p }) { Text("Xóa máy", color = Red) }
+            }
+            if (scanFor == p.id) {
+                if (msg.isNotEmpty()) Text(msg)
+                for (d in found) Column(
+                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(10.dp)).clickable {
+                        prefs.setPhones(PhoneBook.update(link.phones, p.id) { it.copy(btAddress = d.address, btName = d.name) })
+                        found = emptyList(); msg = ""; scanFor = null
+                    }.padding(10.dp),
+                ) { Text(d.name, fontWeight = FontWeight.Bold); Text(d.address, color = Grey) }
+            }
         }
     }
-    Text("3. Bluetooth: " + (link.btName ?: "chưa chọn điện thoại"), fontWeight = FontWeight.Bold)
-    Text("Đây là Bluetooth của Android (chung với bộ OBD), không ảnh hưởng Bluetooth gọi điện của FYT.", color = Grey)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(enabled = !scanning, onClick = { if (hasPerms()) scan() else launcher.launch(perms) }) {
-            Text(if (scanning) "Đang tìm…" else "🔍 Tìm điện thoại")
+    askRemove?.let { p ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Xóa \"${p.name}\"? Muốn dùng lại phải nhập lại mã.", color = Red)
+            Button(onClick = { prefs.setPhones(PhoneBook.remove(link.phones, p.id)); askRemove = null }) { Text("Xóa") }
+            OutlinedButton(onClick = { askRemove = null }) { Text("Thôi") }
         }
-        if (link.btAddress != null) OutlinedButton(onClick = { prefs.setLink(link.copy(btAddress = null, btName = null)) }) { Text("Quên máy này") }
     }
-    if (msg.isNotEmpty()) Text(msg)
-    for (d in found) Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF2F4F7), RoundedCornerShape(10.dp)).clickable {
-            prefs.setLink(link.copy(btAddress = d.address, btName = d.name)); found = emptyList(); msg = "Đã chọn ${d.name}."
-        }.padding(10.dp),
-    ) { Text(d.name, fontWeight = FontWeight.Bold); Text(d.address, color = Grey) }
+
+    if (link.phones.size < PhoneBook.MAX) {
+        Text("Thêm điện thoại", fontWeight = FontWeight.Bold)
+        Text("Trên điện thoại: mở app \"Zalo qua xe\" (trình thiết lập, bước Ghép nối) để xem mã 12 số.", color = Grey)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(name, { name = it.take(24) }, singleLine = true, label = { Text("Tên (vd. Phạm, Vợ)") },
+                modifier = Modifier.width(200.dp))
+            OutlinedTextField(code, { s -> code = s.filter { it.isDigit() }.take(LinkSpec.CODE_DIGITS) }, singleLine = true,
+                label = { Text("Mã ghép nối") }, modifier = Modifier.width(240.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            val ok = LinkSpec.normalizeCode(code)
+            Button(enabled = ok != null, onClick = {
+                val l = PhoneBook.add(link.phones, name, ok!!, java.util.UUID.randomUUID().toString())
+                if (l == null) addMsg = "Đã đủ ${PhoneBook.MAX} máy." else {
+                    prefs.setPhones(l); name = ""; code = ""
+                    addMsg = "Đã thêm. Bấm \"Chọn Bluetooth\" ở máy đó nếu muốn nối qua Bluetooth."
+                }
+            }) { Text("＋ Thêm") }
+        }
+        if (addMsg.isNotEmpty()) Text(addMsg)
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = link.wifi, onCheckedChange = { prefs.setLink(link.copy(wifi = it)) })
+        Switch(checked = link.wifi, onCheckedChange = { prefs.setWifi(it) })
         Spacer(Modifier.width(8.dp))
         Text("Dự phòng Wi-Fi: khi xe và điện thoại cùng mạng, hoặc một bên phát Wi-Fi cho bên kia (tự tìm)")
     }
+    Text("Tiếng cuộc gọi ra loa xe vẫn đi qua Bluetooth gọi điện của xe: máy nào đang kết nối Bluetooth với xe thì máy đó ra loa.", color = Grey)
 }

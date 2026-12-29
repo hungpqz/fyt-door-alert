@@ -74,7 +74,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
                Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, FytMedia (nguồn/radio/BT FYT, tần số, dung lượng), FytVolume (âm lượng FYT: mã module 4, isValid, % ↔ mức), AppStore (Kho ứng dụng: apps.json, version.json, trạng thái cài), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
-               MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
+               MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), PhoneBook (nhiều điện thoại ghép nối, tối đa 5, chuyển từ bản 1 máy), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
                LinkMessage; PHẢI giống hệt core/link của repo zalo-bt-call, test "vectơ chuẩn" canh),
                FuelEconomy (tự học L/100 km thật từ OBD 0x5E hoặc MAF + tốc độ, ~300 km gần nhất, hiệu chỉnh theo đồng hồ xe),
                assistant/ (Xiaozhi: XiaozhiGuide bảng lệnh mẫu (giữ micro, khi gán phím Xiaozhi), Radio (kênh VOV/VOH/Hà Nội, khớp tên nói), News (RSS VnExpress → tóm tắt), MicGain (độ nhạy micro), Chime (âm báo sẵn sàng / lỗi, PCM), hello/stt/tts/listen, XiaozhiOta kích hoạt, McpServer + CarTools công cụ cho AI,
@@ -96,7 +96,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                      PinnedPip + SystemMode (ngăn PiP ghim FYT, chỉ bản hệ thống; app bị đẩy khỏi ngăn: thử setTaskWindowingMode trước, phải dừng thì tự phát lại; kiểm 0,2 s, nhật ký history), Switcher (chuyển nhanh: phím/Xiaozhi,
                      core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển, bố cục layout: classic / compact), FuelMonitor (MonitorService gọi mỗi giây), FuelLearn (học mức tiêu hao, TripMonitor gọi; "Còn đi được" dùng số đã học),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
-- app/ .../msg/      PhoneLink (máy khách: Bluetooth RFCOMM của Android rồi Wi-Fi, tự nối lại), MsgReader (TTS, làm im app khác,
+- app/ .../msg/      PhoneLink (máy khách: mỗi điện thoại đã lưu một luồng, chạy cùng lúc; Bluetooth RFCOMM của Android rồi Wi-Fi, tự nối lại; cuộc gọi/nút gửi về đúng máy đang gọi), MsgReader (TTS, làm im app khác,
                      nhường cảnh báo cửa/Xiaozhi), MsgCard (thẻ nổi), CallCard (cuộc gọi Zalo), MsgPrefs; MonitorService giữ; giao diện ui/MessageCard
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai: version.json / version-sys.json; bản thường cài được bản hệ thống),
                      AppStoreManager (Kho ứng dụng: apps.json ở release công khai, core AppStore; cài qua PackageInstaller,
