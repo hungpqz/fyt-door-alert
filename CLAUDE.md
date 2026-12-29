@@ -55,6 +55,9 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   com.syu.bt.byav.widgetPrev/PlayPause/Next vào app com.syu.bt (như widget gốc, không qua cmd). Kênh FM kế/trước + bật/tắt radio: FytRadioControl;
   tắt màn hình, độ sáng, đặt tần số (cần cmd) CHƯA được duyệt. Dung lượng 4G: bản hệ thống READ_NETWORK_USAGE_HISTORY (tháng này),
   bản thường TrafficStats. Trợ lý mở app FYT (core/assistant/FytApps: camera 360, DVR, áp suất lốp, EQ, radio FM, nhạc BT).
+- Cuộc gọi Zalo trên màn xe (người dùng yêu cầu 2026-12-29): PhoneLink nhận LinkMessage.Call từ "Zalo qua xe" → PhoneLink.call,
+  msg/CallCard (thẻ nổi Nghe / Từ chối / Gác máy, giữ audio focus cho nhạc dừng) gửi LinkMessage.CallAction về điện thoại.
+  Không chạm CAN, không gửi lệnh com.syu.ms. Không ghi tên người gọi vào log.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
 
@@ -92,7 +95,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                      core SwitchCycle), LauncherPrefs (dock, lưới widget, màn tối, khung giữa panelApp, vòng chuyển, bố cục layout: classic / compact), FuelMonitor (MonitorService gọi mỗi giây), FuelLearn (học mức tiêu hao, TripMonitor gọi; "Còn đi được" dùng số đã học),
                      Apps + Widgets (AppWidgetHost) + LauncherBus (màn tối/sửa), LIcons (icon nét từ path SVG)
 - app/ .../msg/      PhoneLink (máy khách: Bluetooth RFCOMM của Android rồi Wi-Fi, tự nối lại), MsgReader (TTS, làm im app khác,
-                     nhường cảnh báo cửa/Xiaozhi), MsgCard (thẻ nổi), MsgPrefs; MonitorService giữ; giao diện ui/MessageCard
+                     nhường cảnh báo cửa/Xiaozhi), MsgCard (thẻ nổi), CallCard (cuộc gọi Zalo), MsgPrefs; MonitorService giữ; giao diện ui/MessageCard
 - app/ .../update/   Updater (tự cập nhật từ repo release công khai: version.json / version-sys.json; bản thường cài được bản hệ thống),
                      AppStoreManager (Kho ứng dụng: apps.json ở release công khai, core AppStore; cài qua PackageInstaller,
                      người dùng xác nhận; danh sách ở appstore/apps.json, CI đăng kèm release),

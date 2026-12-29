@@ -101,6 +101,13 @@ class SecureLinkTest {
         try { LinkMessage.decode(byteArrayOf(1, 1, 127, 0, 0, 0)); fail() } catch (e: IOException) { }
     }
 
+    @Test fun banTinCuocGoi() {
+        val c = LinkMessage.Call(LinkMessage.CALL_RINGING, "Mẹ", 42)
+        assertEquals(c, LinkMessage.decode(c.encode()))
+        val a = LinkMessage.CallAction(LinkMessage.ACT_ANSWER)
+        assertEquals(a, LinkMessage.decode(a.encode()))
+    }
+
     @Test fun maGhepNoi() {
         assertEquals("123456789012", LinkSpec.normalizeCode("1234 5678-9012"))
         assertNull(LinkSpec.normalizeCode("1234"))

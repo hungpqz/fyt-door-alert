@@ -102,6 +102,9 @@ class MonitorService : Service() {
                 PhoneLink.start(this@MonitorService, link) { n -> scope.launch { msgReader?.onNote(n) } }
             }
         }
+        // Cuộc gọi Zalo (app "Zalo qua xe" báo): thẻ nổi Nghe / Từ chối / Gác máy.
+        val callCard = com.fytcan.dooralert.msg.CallCard(this)
+        scope.launch { PhoneLink.call.collect { c -> callCard.update(c) } }
         // Widget màn hình chính: cập nhật 1 giây/lần khi có widget.
         // Cùng nhịp: làm mượt mức xăng, đọc cảnh báo dưới 10 % / 5 % (launcher hiện băng đỏ).
         scope.launch {

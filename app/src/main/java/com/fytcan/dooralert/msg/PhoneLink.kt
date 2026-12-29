@@ -66,6 +66,20 @@ object PhoneLink {
     }
 
     @Synchronized
+    /** Cuộc gọi Zalo đang có trên điện thoại (app "Zalo qua xe" báo); null = không có. CallCard hiện theo. */
+    private val _call = kotlinx.coroutines.flow.MutableStateFlow<LinkMessage.Call?>(null)
+    val call: kotlinx.coroutines.flow.StateFlow<LinkMessage.Call?> = _call
+    @Volatile private var live: SecureLink? = null
+
+    /** Nút trên màn xe: gửi về điện thoại (Nghe / Từ chối / Gác máy). Chạy luồng riêng, không chặn giao diện. */
+    fun sendAction(action: String) {
+        val l = live ?: return
+        Thread {
+            runCatching { synchronized(l) { l.send(LinkMessage.CallAction(action)) } }
+                .onFailure { Log.w(TAG, "Gửi lệnh cuộc gọi lỗi: ${it.message}") }
+        }.start()
+    }
+
     fun stop() {
         epoch++
         runCatching { current?.close() }
@@ -216,6 +230,7 @@ object PhoneLink {
         val late = timer.schedule({ runCatching { sock.close() } }, LinkSpec.HANDSHAKE_MS, TimeUnit.MILLISECONDS)
         val link = try { SecureLink.client(i, o, key, sock) } finally { late.cancel(false) }
         Log.i(TAG, "Đã nối với điện thoại qua $via")
+        live = link
         set(my, Status.Connected(via))
         var lastRx = SystemClock.elapsedRealtime()
         val rx = Any()
@@ -230,7 +245,8 @@ object PhoneLink {
                 synchronized(rx) { lastRx = SystemClock.elapsedRealtime() }
                 when (m) {
                     is LinkMessage.Note -> if (my == epoch) onNote(m)
-                    LinkMessage.Ping -> link.send(LinkMessage.Pong)
+                    is LinkMessage.Call -> if (my == epoch) _call.value = m.takeIf { it.state != LinkMessage.CALL_NONE }
+                    LinkMessage.Ping -> synchronized(link) { link.send(LinkMessage.Pong) }
                     else -> Unit
                 }
             }
@@ -238,6 +254,7 @@ object PhoneLink {
             Log.i(TAG, "Mất kết nối $via: ${e.message}")
         } finally {
             dog.cancel(false)
+            if (live === link) { live = null; _call.value = null }
         }
     }
 
