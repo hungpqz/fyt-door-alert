@@ -65,7 +65,6 @@ object PhoneLink {
         thread(name = "phone-link") { run(my, app, LinkSpec.deriveKey(code), link, onNote) }
     }
 
-    @Synchronized
     /** Cuộc gọi Zalo đang có trên điện thoại (app "Zalo qua xe" báo); null = không có. CallCard hiện theo. */
     private val _call = kotlinx.coroutines.flow.MutableStateFlow<LinkMessage.Call?>(null)
     val call: kotlinx.coroutines.flow.StateFlow<LinkMessage.Call?> = _call
@@ -80,6 +79,7 @@ object PhoneLink {
         }.start()
     }
 
+    @Synchronized
     fun stop() {
         epoch++
         runCatching { current?.close() }
