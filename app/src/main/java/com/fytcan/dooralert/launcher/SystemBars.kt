@@ -1,6 +1,9 @@
 package com.fytcan.dooralert.launcher
 
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Giữ thanh trạng thái / thanh hệ thống của FYT luôn hiện khi màn chính DoorAlert đang hiện (chỉ bản hệ thống).
@@ -15,8 +18,8 @@ object SystemBars {
     private const val TAG = "DoorAlert"
 
     /** Lỗi gần nhất phía app (không tìm thấy hàm...), hiện trong Cài đặt launcher. */
-    var lastError: String? by androidx.compose.runtime.mutableStateOf(null); private set
-    var forced: Boolean by androidx.compose.runtime.mutableStateOf(false); private set
+    var lastError: String? by mutableStateOf<String?>(null); private set
+    var forced: Boolean by mutableStateOf(false); private set
 
     fun force(show: Boolean) {
         if (!PinnedPip.available || forced == show) return
