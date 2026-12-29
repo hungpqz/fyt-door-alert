@@ -159,3 +159,35 @@ class KeyMapper(
         return b
     }
 }
+
+/**
+ * Phím vô lăng khi có cuộc gọi Zalo (người dùng yêu cầu 2026-12-29): mã 82 = nghe máy, 83 = gác máy / từ chối.
+ * Chỉ có tác dụng lúc đang có cuộc gọi (khi đó 2 phím không chạy chức năng đã gán); không có cuộc gọi thì phím chạy như cũ.
+ * Trả về lệnh LinkMessage.ACT_* gửi về điện thoại.
+ */
+class CallKeys(val answer: Int = ANSWER, val hangup: Int = HANGUP, private val repeatGapMs: Long = 1_500) {
+    private val lastState = HashMap<Int, Int>()
+    private val lastFire = HashMap<Int, Long>()
+
+    /** Phím này thuộc về cuộc gọi lúc này (không đưa cho KeyMapper). */
+    fun owns(code: Int, callState: String?): Boolean =
+        callState != null && callState != com.fytcan.core.link.LinkMessage.CALL_NONE && (code == answer || code == hangup)
+
+    fun onKey(k: RaiseFrame.KeyPress, callState: String?, nowMs: Long): String? {
+        val prev = lastState.put(k.code, k.state)
+        if (!owns(k.code, callState) || k.state != 1) return null
+        if (prev == 1 && nowMs - (lastFire[k.code] ?: Long.MIN_VALUE / 2) < repeatGapMs) return null
+        val ringing = callState == com.fytcan.core.link.LinkMessage.CALL_RINGING
+        val act = when (k.code) {
+            answer -> if (ringing) com.fytcan.core.link.LinkMessage.ACT_ANSWER else null
+            else -> if (ringing) com.fytcan.core.link.LinkMessage.ACT_REJECT else com.fytcan.core.link.LinkMessage.ACT_HANGUP
+        }
+        if (act != null) lastFire[k.code] = nowMs
+        return act
+    }
+
+    companion object {
+        const val ANSWER = 82
+        const val HANGUP = 83
+    }
+}

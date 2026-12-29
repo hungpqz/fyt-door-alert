@@ -73,6 +73,8 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
 - Cuộc gọi Zalo trên màn xe (người dùng yêu cầu 2026-12-29): PhoneLink nhận LinkMessage.Call từ "Zalo qua xe" → PhoneLink.call,
   msg/CallCard (thẻ nổi Nghe / Từ chối / Gác máy, giữ audio focus cho nhạc dừng) gửi LinkMessage.CallAction về điện thoại.
   Không chạm CAN, không gửi lệnh com.syu.ms. Không ghi tên người gọi vào log.
+  Phím vô lăng khi có cuộc gọi Zalo (2026-12-29): core CallKeys, mã 82 = nghe, 83 = gác/từ chối; chỉ lúc có cuộc gọi
+  (MonitorService chặn trước KeyMapper), không có cuộc gọi thì phím chạy chức năng đã gán như cũ.
 - Callback Binder chỉ đẩy vào hàng đợi (SharedFlow); không xử lý nặng trên luồng Binder.
 - Logic thuần (không cần Android) đặt trong module :core và có unit test.
 

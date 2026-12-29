@@ -77,9 +77,21 @@ class MonitorService : Service() {
         scope.launch { keyRepo.map.collect { mapper.bindings = it } }
         scope.launch {
             // Phím xe: khung 0x20 trong 7:1019. Luồng Main nhẹ: chỉ tách vài byte.
+            // Có cuộc gọi Zalo: phím vô lăng 82 = nghe, 83 = gác / từ chối (core CallKeys), không chạy chức năng đã gán.
+            val callKeys = com.fytcan.core.CallKeys()
             source.events.collect { ev ->
                 if (ev.key != Defaults.RAISE_RAW) return@collect
-                val fire = mapper.onRaw(ev)
+                val call = com.fytcan.dooralert.msg.PhoneLink.call.value?.state
+                val keys = com.fytcan.core.RaiseFrame.parse(ev.ints).filter { it.checksumOk }.mapNotNull { it.key() }
+                val fire = keys.mapNotNull { k ->
+                    if (!keyRepo.learning.value && callKeys.owns(k.code, call)) {
+                        callKeys.onKey(k, call, ev.timeMs)?.let { act ->
+                            android.util.Log.i("DoorAlert", "Phím ${k.code}: cuộc gọi Zalo $act")
+                            com.fytcan.dooralert.msg.PhoneLink.sendAction(act)
+                        }
+                        null
+                    } else mapper.onKey(k, ev.timeMs)
+                }
                 if (!keyRepo.learning.value) fire.forEach { KeyActionRunner.run(this@MonitorService, it) }
             }
         }
