@@ -101,6 +101,9 @@ object MusicSlot {
     const val RADIO_PKG = "com.syu.radio"
     const val USB_PKG = "com.syu.music"
 
+    /** Nhạc Bluetooth dừng (hoặc điện thoại ngắt) quá lâu chừng này thì ô giữa về YouTube Music (không tự phát). */
+    const val BT_IDLE_RETURN_MS = 10_000L
+
     /** Màn FYT đổi nguồn: theo luôn (null = giữ nguyên, ví dụ nguồn app ngoài / điện thoại khi đang gọi). */
     fun fromFyt(src: Int?): MusicKind? = when (src) {
         FytMedia.SRC_BTAV -> MusicKind.BT

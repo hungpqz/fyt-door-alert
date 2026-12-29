@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +31,28 @@ object MusicSource {
     fun follow(ctx: Context, src: Int?) {
         val k = MusicSlot.fromFyt(src) ?: return
         if (k != _kind.value) { Log.i(TAG, "Ô giữa: nguồn FYT $src -> $k"); set(ctx, k) }
+    }
+
+    @Volatile private var watching = false
+
+    /**
+     * Nhạc Bluetooth dừng / điện thoại ngắt quá [MusicSlot.BT_IDLE_RETURN_MS]: ô giữa về YouTube Music (chỉ hiện, không tự phát).
+     * Gọi từ FytSources.start (chạy nền cùng MonitorService).
+     */
+    fun watch() {
+        if (watching) return
+        watching = true
+        scope.launch {
+            kotlinx.coroutines.flow.combine(_kind, FytSources.btPlaying) { k, p -> k == MusicKind.BT && !p }
+                .collectLatest { idle ->
+                    if (!idle) return@collectLatest
+                    delay(MusicSlot.BT_IDLE_RETURN_MS)
+                    if (_kind.value == MusicKind.BT && !FytSources.btPlaying.value) {
+                        Log.i(TAG, "Ô giữa: nhạc Bluetooth dừng lâu, về YouTube Music")
+                        youtube()
+                    }
+                }
+        }
     }
 
     /** YouTube Music bắt đầu phát (người dùng mở nó, trợ lý phát bài...): ô giữa về YouTube Music. */

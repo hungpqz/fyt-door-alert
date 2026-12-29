@@ -67,6 +67,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   Ô giữa (0.30): launcher/MusicSource (core MusicKind/MusicSlot) chọn nguồn YT Music / nhạc BT / USB / FM; chọn nguồn FYT thì
   tạm dừng YouTube Music và ngăn ghim không mở lại nó; nhạc USB mở TRONG ngăn ghim (bản hệ thống), BT/FM khung riêng;
   dock bấm Bluetooth/Radio/nhạc USB = chọn nguồn (không mở app toàn màn); theo nguồn FYT khi đổi (follow).
+  Nhạc BT dừng / điện thoại ngắt quá 10 s (MusicSlot.BT_IDLE_RETURN_MS) thì ô giữa về YouTube Music, không tự phát.
   Dock mặc định: Maps, YouTube, Bluetooth, Radio | YT Music, Camera, Cài đặt, Tất cả (dock cũ chưa sửa tự đổi).
   Âm lượng trợ lý (2026-12-29): CHANGE_VOLUME theo "lần" × số nấc cài đặt (VolumeControl.step, mặc định 2, 1..5);
   SET_VOLUME theo mức trên thanh 0..max (AssistantConfig.volumeMax), % chỉ khi người dùng nói phần trăm. Gửi từng nấc chờ U_VOL đổi.

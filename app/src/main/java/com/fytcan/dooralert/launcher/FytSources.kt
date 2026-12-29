@@ -61,6 +61,7 @@ object FytSources {
         synchronized(this) { if (started) return; started = true }
         val src = Graph.source(app)
         src.listen(FytMedia.keys)
+        MusicSource.watch()
         scope.launch {
             src.events.collect { e ->
                 when (e.module) {
