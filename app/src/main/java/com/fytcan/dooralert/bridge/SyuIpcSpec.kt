@@ -32,10 +32,12 @@ object SyuIpcSpec {
     const val TX_GET_REMOTE_MODULE = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
 
     // IRemoteModule: cmd = 1, get = 2, register = 3, unregister = 4.
-    /** IRemoteModule.cmd: GHI LỆNH. Chỉ AirControl được dùng, và chỉ cho phím điều hòa. */
+    /** IRemoteModule.cmd: GHI LỆNH. Chỉ AirControl (phím điều hòa, module 7) và VolumeControl (âm lượng, module 4). */
     const val TX_CMD = IBinder.FIRST_CALL_TRANSACTION + 0 // = 1
-    /** Module duy nhất được gửi lệnh (canbus). */
+    /** Module canbus: AirControl gửi phím điều hòa. */
     const val AIR_MODULE = 7
+    /** Module âm thanh: VolumeControl gửi lệnh âm lượng (duyệt 2026-12-29, chỉ FytVolume.isValid). */
+    const val SOUND_MODULE = 4
     const val TX_GET = IBinder.FIRST_CALL_TRANSACTION + 1 // = 2
     const val TX_REGISTER = IBinder.FIRST_CALL_TRANSACTION + 2 // = 3
     const val TX_UNREGISTER = IBinder.FIRST_CALL_TRANSACTION + 3 // = 4

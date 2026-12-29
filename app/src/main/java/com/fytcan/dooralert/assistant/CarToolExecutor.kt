@@ -44,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import com.fytcan.core.FytVolume
 
 /**
  * Chạy lệnh của trợ lý bằng intent Android (mở app từ nền được vì app có quyền overlay).
@@ -54,6 +56,8 @@ class CarToolExecutor(private val ctx: Context) {
     private val prefs = AssistantPrefs.get(ctx)
     private val am = ctx.getSystemService(AudioManager::class.java)
     private val airScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init { com.fytcan.dooralert.bridge.VolumeControl.start(ctx) }
 
     fun execute(cmd: CarCommand): ToolResult {
         Log.i(TAG, "lệnh: $cmd")
@@ -70,18 +74,15 @@ class CarToolExecutor(private val ctx: Context) {
                     ToolResult("Chưa lưu địa chỉ ${cmd.place.labelVi}. Đã mở ô nhập địa chỉ trên màn, hoặc nói 'lưu địa chỉ ${cmd.place.labelVi.lowercase()} là ...'.", true)
                 } else navigate(manual, "${cmd.place.labelVi} ($manual)")
             }
-            is CarCommand.SetVolume -> setVolume(cmd.percent)
-            is CarCommand.ChangeVolume -> setVolume(volumePercent() + cmd.deltaPercent)
+            is CarCommand.SetVolume -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.set(ctx, FytVolume.levelOf(cmd.percent, it)) }
+            is CarCommand.ChangeVolume -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.change(ctx, FytVolume.stepsOf(cmd.deltaPercent, it)) }
             is CarCommand.OpenYoutube -> youtube(cmd.query)
             is CarCommand.OpenApp -> openApp(cmd.name)
             is CarCommand.CarStatus -> ToolResult(carStatus())
             is CarCommand.Climate -> climate(cmd.request)
             is CarCommand.PlayPlaylist -> playlist(cmd.name)
             is CarCommand.NowPlaying -> nowPlaying()
-            is CarCommand.Mute -> {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (cmd.on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
-                ToolResult(if (cmd.on) "Đã tắt tiếng nhạc." else "Đã bật lại tiếng, âm lượng ${volumePercent()}%.")
-            }
+            is CarCommand.Mute -> fytVolume { com.fytcan.dooralert.bridge.VolumeControl.mute(ctx, cmd.on) }
             is CarCommand.Nearby -> nearby(cmd.what)
             is CarCommand.SavePlace -> {
                 prefs.setPlace(cmd.place, cmd.address.trim())
@@ -99,6 +100,17 @@ class CarToolExecutor(private val ctx: Context) {
                 },
             )
         }
+    }
+
+    /**
+     * Âm lượng màn FYT (MCU qua com.syu.ms, VolumeControl). execute() chạy trên luồng chính nên chờ tối đa ~4 s
+     * ~2,5 s để có kết quả thật (mức sau khi đổi) cho AI nói lại.
+     */
+    private fun fytVolume(op: suspend (max: Int) -> com.fytcan.dooralert.bridge.VolumeControl.Result): ToolResult {
+        val job = airScope.async { op(com.fytcan.dooralert.bridge.VolumeControl.max(ctx)) }
+        val r = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(2_500) { job.await() } }
+            ?: return ToolResult("Đang chỉnh âm lượng.")
+        return ToolResult(r.message, !r.ok)
     }
 
     /**
@@ -151,6 +163,7 @@ class CarToolExecutor(private val ctx: Context) {
 
     private fun nearby(what: String): ToolResult {
         val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what)))
+        if (inPanel(Intent(geo).setPackage(MAPS))) return ToolResult("Đã mở bản đồ tìm $what gần đây (khung giữa).")
         if (start(Intent(geo).setPackage(MAPS)) || start(geo)) return ToolResult("Đã mở bản đồ tìm $what gần đây.")
         return ToolResult("Máy chưa cài Google Maps.", true)
     }
@@ -241,8 +254,20 @@ class CarToolExecutor(private val ctx: Context) {
         })
     }
 
+    /**
+     * Bản hệ thống, khung giữa dùng app thật: đưa Google Maps vào khung giữa trước (như lệnh "chuyển sang bản đồ"),
+     * rồi mới gửi intent, để Maps chạy trong khung thay vì phủ toàn màn hình. PinnedPip tự đưa lại vào khung nếu lọt ra.
+     */
+    private fun inPanel(intent: Intent): Boolean {
+        if (!Switcher.panelMode(ctx) || !installed(MAPS)) return false
+        Switcher.go(ctx, SwitchTarget.MAPS)
+        airScope.launch { delay(1_500); kotlinx.coroutines.withContext(Dispatchers.Main) { start(intent) } }
+        return true
+    }
+
     private fun navigate(dest: String, spoken: String): ToolResult {
         val nav = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(dest))).setPackage(MAPS)
+        if (inPanel(nav)) return ToolResult("Đã bắt đầu chỉ đường đến $spoken trên Google Maps (khung giữa).")
         if (start(nav)) return ToolResult("Đã bắt đầu chỉ đường đến $spoken trên Google Maps.")
         val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(dest)))
         if (start(geo)) return ToolResult("Đã mở bản đồ tìm $spoken.")

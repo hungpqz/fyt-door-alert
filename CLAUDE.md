@@ -12,6 +12,10 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
   Mọi truy cập com.syu.ms đi qua ReadOnlySyuModule. Không thêm hàm gửi lệnh vào CanSource.
   Ngoại lệ DUY NHẤT: bridge/AirControl gửi phím điều hòa (AirKeys.ALLOWED, module 7, cmd 1 [172, phím(, 0/1)], AirKeys.isValid),
   chỉ khi công tắc "Cho phép gửi lệnh điều hòa" bật (mặc định tắt). Không mở rộng sang lệnh khác.
+  Ngoại lệ thứ hai (người dùng duyệt 2026-12-29): bridge/VolumeControl gửi âm lượng màn FYT: module 4 (âm thanh),
+  cmd FytVolume.CMD_VOL (0) với đúng 1 giá trị FytVolume.isValid (VOL_UP -1, VOL_DOWN -2, VOL_MUTE -3, VOL_UNMUTE -4,
+  hoặc mức 0..ABS_LIMIT). Đọc lại U_VOL / U_MUTE để kiểm; tự dò cách gửi (từng nấc / đặt mức). Trợ lý (set/change/mute)
+  và phím xe VOLUME_* dùng nó; không có com.syu.ms thì AudioManager. Không mở rộng sang lệnh âm thanh khác (EQ, loa...).
 - Mã cửa chỉ có một chỗ mặc định: Defaults.fiestaRaise() trong :core (theo app gốc com.syu.canbus,
   Callback_0334_RZC). Mọi chỗ khác đọc từ hồ sơ (ProfileRepository / door_profile.json), chỉnh được trong app.
 - Số transaction/DESCRIPTOR/action chỉ nằm trong SyuIpcSpec.kt (khớp 3 nguồn). SyuBridge phải giữ các
@@ -57,7 +61,7 @@ Có màn Debug CAN và màn chẩn đoán phần cứng.
                khi > 5 km/h), DoorDiscovery (dò 3/3), QuickLearn (Học nhanh), CanCsv (định dạng log),
                RaiseFrames (giải mã 7:1019), SignalBoard (bảng tín hiệu), ActionChecklist + StepRecorder,
                KeyMap (KeyAction, KeyBinding, KeyMapper: phím xe → chức năng), Obd (ObdPids, ElmParser), Dashboard (gộp OBD+CAN), AirProbe (dò mã điều hòa), Steering (SteerProbe dò góc lái, ElmCan tách ATMA/mode 22), Climate (giải mã 0x21, AirKeys, AirTests),
-               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, AppStore (Kho ứng dụng: apps.json, version.json, trạng thái cài), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
+               Launcher (Fuel/FuelSmoother/FuelWarner cảnh báo xăng, Dock ô dock, WidgetGrid (cũ), NightAuto), QuickPlay (+ TripMeter), Switcher (SwitchTarget, SwitchCycle; v2 thêm Radio), PlatformKey, FytVolume (âm lượng FYT: mã module 4, isValid, % ↔ mức), AppStore (Kho ứng dụng: apps.json, version.json, trạng thái cài), TripLog (TripRecorder: chuyến theo nổ/tắt máy, xăng MAF > mức xăng > ước tính, TripSummary),
                MessageSpeech + ReadQueue (tin nhắn → câu đọc, hàng đợi), link/ (LinkSpec, SecureLink bắt tay bằng mã 12 số + AES-GCM,
                LinkMessage; PHẢI giống hệt core/link của repo zalo-bt-call, test "vectơ chuẩn" canh),
                FuelEconomy (tự học L/100 km thật từ OBD 0x5E hoặc MAF + tốc độ, ~300 km gần nhất, hiệu chỉnh theo đồng hồ xe),

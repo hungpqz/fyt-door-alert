@@ -18,12 +18,15 @@ import com.fytcan.dooralert.launcher.Nav
 import com.fytcan.dooralert.launcher.LauncherPrefs
 import com.fytcan.dooralert.launcher.Switcher
 import com.fytcan.core.SwitchTarget
+import kotlinx.coroutines.launch
 
 /**
  * Chạy chức năng đã gán cho phím xe, hoàn toàn phía Android (không gửi lệnh xuống CAN).
  * Mở app/màn chính từ nền được phép vì app có quyền hiện overlay (SYSTEM_ALERT_WINDOW).
  */
+
 object KeyActionRunner {
+    private val volScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     fun run(ctx: Context, b: KeyBinding) {
         Log.i("DoorAlert", "phím ${b.code} → ${b.action}")
         val am = ctx.getSystemService(AudioManager::class.java)
@@ -32,9 +35,13 @@ object KeyActionRunner {
                 KeyAction.MEDIA_PLAY_PAUSE -> mediaKey(am, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 KeyAction.MEDIA_NEXT -> mediaKey(am, KeyEvent.KEYCODE_MEDIA_NEXT)
                 KeyAction.MEDIA_PREV -> mediaKey(am, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                KeyAction.VOLUME_UP -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                KeyAction.VOLUME_DOWN -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                KeyAction.VOLUME_MUTE -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                // Âm lượng thật của màn FYT (MCU), không phải STREAM_MUSIC của Android.
+                KeyAction.VOLUME_UP -> volScope.launch { com.fytcan.dooralert.bridge.VolumeControl.change(ctx, 1) }
+                KeyAction.VOLUME_DOWN -> volScope.launch { com.fytcan.dooralert.bridge.VolumeControl.change(ctx, -1) }
+                KeyAction.VOLUME_MUTE -> volScope.launch {
+                    val m = com.fytcan.dooralert.bridge.VolumeControl.muted.value == true
+                    com.fytcan.dooralert.bridge.VolumeControl.mute(ctx, !m)
+                }
                 KeyAction.HOME -> ctx.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 KeyAction.OPEN_APP -> {

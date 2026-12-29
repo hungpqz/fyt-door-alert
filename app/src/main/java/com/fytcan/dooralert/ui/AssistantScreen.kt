@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.fytcan.core.assistant.CustomCommand
 import com.fytcan.core.assistant.SavedPlace
@@ -150,6 +151,8 @@ fun AssistantScreen(go: (Screen) -> Unit) {
             Text("Chỉ giảm nhỏ app khác thay vì tạm dừng (mặc định: tạm dừng, phát lại khi Xiaozhi xong)", Modifier.weight(1f))
             Switch(checked = duckOnly, onCheckedChange = { duckOnly = it; prefs.muteOthers = !it })
         }
+
+        FytVolumeCard()
 
         SectionTitle("Địa chỉ đã lưu")
         SavedPlace.entries.forEach { p ->
@@ -279,4 +282,31 @@ private fun MicSensitivity() {
         level = 0f
         testing = false
     }
+}
+
+
+/** Âm lượng thật của màn FYT (MCU qua com.syu.ms): trợ lý và phím xe dùng cái này, không dùng âm lượng Android. */
+@Composable
+private fun FytVolumeCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val vc = com.fytcan.dooralert.bridge.VolumeControl
+    androidx.compose.runtime.LaunchedEffect(Unit) { vc.start(ctx) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var maxText by remember { mutableStateOf(vc.max(ctx).toString()) }
+    var tick by remember { mutableStateOf(0) }
+    SectionTitle("Âm lượng màn FYT")
+    val mode = remember(tick) { vc.mode(ctx) }
+    Text("Hiện tại: ${vc.level.value ?: "chưa đọc được"} / ${vc.max(ctx)}" +
+        (if (vc.muted.value == true) " · đang tắt tiếng" else "") +
+        " · cách gửi: " + when (mode) { com.fytcan.core.FytVolume.Mode.STEP -> "từng nấc"
+            com.fytcan.core.FytVolume.Mode.ABSOLUTE -> "đặt mức"; null -> "chưa dò (tự dò ở lần chỉnh đầu)" })
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { scope.launch { vc.change(ctx, -1); tick++ } }) { Text("− Giảm") }
+        OutlinedButton(onClick = { scope.launch { vc.change(ctx, 1); tick++ } }) { Text("+ Tăng") }
+        OutlinedButton(onClick = { vc.resetMode(ctx); tick++ }) { Text("Dò lại cách gửi") }
+        OutlinedTextField(maxText, { maxText = it.filter(Char::isDigit).take(2) }, label = { Text("Mức tối đa") },
+            singleLine = true, modifier = Modifier.width(120.dp))
+        OutlinedButton(onClick = { maxText.toIntOrNull()?.let { vc.setMax(ctx, it) }; tick++ }) { Text("Lưu") }
+    }
+    vc.log.take(6).forEach { Text(it, fontSize = 12.sp) }
 }
